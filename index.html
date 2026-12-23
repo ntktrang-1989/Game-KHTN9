@@ -1,0 +1,3115 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Phiêu Lưu KHTN 9 — Hành Trình 5 Khu Vực</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --panel-bg: rgba(15, 23, 42, 0.92);
+      --panel-border: rgba(148, 163, 184, 0.25);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      padding: 10px;
+    }
+
+    /* Layout Container */
+    .game-shell {
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* Top HUD */
+    .hud {
+      width: 100%;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    }
+
+    .hud.active {
+      display: flex;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-pill {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .hud-pill.stage-pill {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+    }
+
+    .hud-pill.score-pill {
+      color: #fde047;
+    }
+
+    .hud-pill.hearts-pill {
+      letter-spacing: 2px;
+      font-size: 1rem;
+    }
+
+    .hud-pill.keys-pill {
+      color: #fcd34d;
+    }
+
+    .btn-icon {
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: var(--text-main);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.2s;
+    }
+
+    .btn-icon:hover {
+      background: rgba(51, 65, 85, 0.95);
+    }
+
+    .btn-icon:active {
+      transform: scale(0.95);
+    }
+
+    /* Canvas Wrapper */
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 12 / 8;
+      background: #0b1120;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid rgba(148, 163, 184, 0.3);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+      display: none;
+    }
+
+    .canvas-wrap.active {
+      display: block;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Floating Stage Banner */
+    .stage-toast {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #e0f2fe;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s, transform 0.3s;
+      z-index: 10;
+      text-align: center;
+      white-space: nowrap;
+      max-width: 92%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stage-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Virtual D-Pad */
+    .dpad-container {
+      display: none;
+      justify-content: center;
+      align-items: center;
+      margin-top: 4px;
+      width: 100%;
+    }
+
+    .dpad-container.active {
+      display: flex;
+    }
+
+    .dpad-container.hidden-quiz {
+      display: none !important;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 62px);
+      grid-template-rows: repeat(3, 56px);
+      gap: 6px;
+      padding: 8px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 20px;
+    }
+
+    .dpad-btn {
+      background: linear-gradient(145deg, #334155, #1e293b);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 14px;
+      color: #f8fafc;
+      font-size: 1.4rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #0f172a;
+      touch-action: manipulation;
+    }
+
+    .dpad-btn:active, .dpad-btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0f172a;
+      background: linear-gradient(145deg, #38bdf8, #0284c7);
+    }
+
+    .dpad-center {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    /* Cards & Modals */
+    .screen-card {
+      width: 100%;
+      max-width: 680px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 22px;
+      padding: 26px 24px;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .screen-card.active {
+      display: flex;
+    }
+
+    .title-badge {
+      display: inline-flex;
+      align-self: flex-start;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    h1 {
+      font-size: clamp(1.5rem, 3.5vw, 2.1rem);
+      line-height: 1.25;
+      background: linear-gradient(90deg, #38bdf8, #a78bfa, #34d399);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+      user-select: text;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+    }
+
+    .mode-option {
+      background: rgba(30, 41, 59, 0.75);
+      border: 2px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.12s;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .mode-option:hover {
+      background: rgba(51, 65, 85, 0.75);
+    }
+
+    .mode-option.selected {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .mode-title {
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: #f8fafc;
+    }
+
+    .mode-desc {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+
+    .guide-box {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+
+    .guide-box strong {
+      color: #f8fafc;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      border: none;
+      color: #ffffff;
+      font-size: 1.05rem;
+      font-weight: 700;
+      padding: 14px 20px;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(14, 165, 233, 0.35);
+      transition: transform 0.15s, filter 0.2s;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      border: none;
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 13px 20px;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(239, 68, 68, 0.35);
+    }
+
+    /* Overlay Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .quiz-modal {
+      width: 100%;
+      max-width: 680px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .quiz-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .tag.level {
+      background: rgba(168, 85, 247, 0.16);
+      color: #d8b4fe;
+      border-color: rgba(168, 85, 247, 0.35);
+    }
+
+    .quiz-question {
+      font-size: 1.05rem;
+      font-weight: 600;
+      line-height: 1.55;
+      color: #f8fafc;
+      background: rgba(30, 41, 59, 0.65);
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      background: rgba(30, 41, 59, 0.9);
+      border: 2px solid rgba(148, 163, 184, 0.25);
+      color: #f8fafc;
+      border-radius: 13px;
+      padding: 12px 14px;
+      font-size: 0.96rem;
+      line-height: 1.45;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: #38bdf8;
+      background: rgba(51, 65, 85, 0.95);
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+    }
+
+    .option-key {
+      min-width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.88rem;
+      color: #38bdf8;
+      flex-shrink: 0;
+    }
+
+    .option-btn.correct {
+      border-color: #22c55e;
+      background: rgba(34, 197, 94, 0.2);
+    }
+
+    .option-btn.correct .option-key {
+      background: #22c55e;
+      color: #052e16;
+      border-color: #22c55e;
+    }
+
+    .option-btn.wrong {
+      border-color: #ef4444;
+      background: rgba(239, 68, 68, 0.2);
+    }
+
+    .option-btn.wrong .option-key {
+      background: #ef4444;
+      color: #ffffff;
+      border-color: #ef4444;
+    }
+
+    .feedback-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    .feedback-box.show {
+      display: flex;
+    }
+
+    .feedback-box.ok {
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #dcfce7;
+    }
+
+    .feedback-box.err {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fee2e2;
+    }
+
+    .feedback-title {
+      font-weight: 800;
+      font-size: 0.98rem;
+    }
+
+    /* Summary Screen */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+    }
+
+    .stat-card {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #38bdf8;
+    }
+
+    .stat-lbl {
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      margin-top: 3px;
+    }
+
+    .wrong-list {
+      max-height: 310px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 4px;
+    }
+
+    .wrong-item {
+      background: rgba(30, 41, 59, 0.75);
+      border-left: 4px solid #ef4444;
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .wrong-item .q-text {
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 4px;
+    }
+
+    .wrong-item .ans-text {
+      color: #4ade80;
+      font-weight: 700;
+    }
+
+    .wrong-item .exp-text {
+      color: #cbd5e1;
+      font-size: 0.84rem;
+      margin-top: 3px;
+    }
+
+    .perfect-box {
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #bbf7d0;
+      padding: 16px;
+      border-radius: 14px;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    /* Compact alert modal (Out of Hearts) */
+    .small-modal {
+      width: 100%;
+      max-width: 420px;
+      background: #0f172a;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 20px;
+      padding: 24px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+    }
+
+    @media (max-width: 640px) {
+      .hud {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .hud-pill {
+        font-size: 0.78rem;
+        padding: 5px 8px;
+      }
+      .quiz-modal {
+        padding: 15px;
+      }
+      .quiz-question {
+        font-size: 0.96rem;
+      }
+      .option-btn {
+        font-size: 0.9rem;
+        padding: 10px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <!-- START SCREEN -->
+    <section id="startScreen" class="screen-card active">
+      <span class="title-badge">KHOA HỌC TỰ NHIÊN 9 • ÔN TẬP CUỐI HK I</span>
+      <h1>Phiêu Lưu 5 Khu Vực Khoa Học</h1>
+      <p class="subtitle">
+        Điều khiển nhà thám hiểm vượt qua 5 khu vực bí ẩn, mở toàn bộ rương báu tri thức để thu thập chìa khoá và kích hoạt cổng qua màn!
+      </p>
+
+      <div class="form-group">
+        <label for="playerNameInput">Tên học sinh</label>
+        <input id="playerNameInput" class="text-input" type="text" maxlength="32" placeholder="Nhập tên của bạn (mặc định: Nhà thám hiểm KHTN 9)" />
+      </div>
+
+      <div class="form-group">
+        <label>Chọn chế độ chơi</label>
+        <div class="mode-grid">
+          <div class="mode-option selected" data-mode="full" id="modeFull">
+            <span class="mode-title">🗺️ Toàn bộ 80 câu (5 màn đầy đủ)</span>
+            <span class="mode-desc">Màn 1: 18 • Màn 2: 15 • Màn 3: 11 • Màn 4: 23 • Màn 5: 13 rương.</span>
+          </div>
+          <div class="mode-option" data-mode="quick" id="modeQuick">
+            <span class="mode-title">⚡ Ôn nhanh (5 câu / màn)</span>
+            <span class="mode-desc">Rút ngẫu nhiên 25 câu tiêu biểu trải đều 5 khu vực để luyện tốc độ.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="guide-box">
+        <strong>Cách điều khiển:</strong><br />
+        • Máy tính: Dùng phím <strong>Mũi tên</strong> hoặc <strong>W A S D</strong> để di chuyển từng ô; nhấn phím <strong>A / B / C / D</strong> để chọn đáp án và <strong>Enter / Space</strong> để tiếp tục.<br />
+        • Điện thoại: Dùng cụm nút <strong>D-pad ảo</strong> bên dưới bản đồ.<br />
+        • Luật chơi: Bạn có <strong>3 tim ❤️❤️❤️</strong> mỗi màn. Mở hết rương trong màn để mở khoá cổng xanh ở góc cuối!
+      </div>
+
+      <button id="startBtn" class="btn-primary">🚀 Bắt đầu phiêu lưu</button>
+    </section>
+
+    <!-- HUD -->
+    <header id="hud" class="hud">
+      <div class="hud-group">
+        <div class="hud-pill">🧑‍🔬 <span id="hudName">Nhà thám hiểm</span></div>
+        <div class="hud-pill stage-pill">🗺️ <span id="hudStage">Màn 1/5</span></div>
+      </div>
+      <div class="hud-group">
+        <div class="hud-pill score-pill">⭐ <span id="hudScore">0</span></div>
+        <div class="hud-pill hearts-pill" id="hudHearts" title="Số tim còn lại">❤️❤️❤️</div>
+        <div class="hud-pill keys-pill">🔑 <span id="hudKeys">0/18</span></div>
+        <div class="hud-pill">⏱️ <span id="hudTimer">00:00</span></div>
+        <button id="soundToggleBtn" class="btn-icon" title="Bật/Tắt âm thanh">🔊 Âm thanh</button>
+      </div>
+    </header>
+
+    <!-- GAME CANVAS -->
+    <div id="canvasWrap" class="canvas-wrap">
+      <div id="stageToast" class="stage-toast"></div>
+      <canvas id="gameCanvas" width="960" height="640"></canvas>
+    </div>
+
+    <!-- VIRTUAL D-PAD -->
+    <div id="dpadContainer" class="dpad-container">
+      <div class="dpad">
+        <div></div>
+        <button class="dpad-btn" data-dir="up" aria-label="Đi lên">▲</button>
+        <div></div>
+        <button class="dpad-btn" data-dir="left" aria-label="Đi trái">◀</button>
+        <div class="dpad-center">DI CHUYỂN</div>
+        <button class="dpad-btn" data-dir="right" aria-label="Đi phải">▶</button>
+        <div></div>
+        <button class="dpad-btn" data-dir="down" aria-label="Đi xuống">▼</button>
+        <div></div>
+      </div>
+    </div>
+
+    <!-- SUMMARY SCREEN -->
+    <section id="summaryScreen" class="screen-card">
+      <span class="title-badge">🏆 HOÀN THÀNH HÀNH TRÌNH KHTN 9</span>
+      <h1 id="summaryTitle">Chúc mừng nhà thám hiểm!</h1>
+      <p class="subtitle" id="summarySubtitle"></p>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-val" id="sumScore">0</div>
+          <div class="stat-lbl">Tổng điểm</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="sumCorrect">0/0</div>
+          <div class="stat-lbl">Số câu đúng</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="sumAccuracy">0%</div>
+          <div class="stat-lbl">Tỉ lệ chính xác</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="sumTime">00:00</div>
+          <div class="stat-lbl">Thời gian</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label id="wrongSectionLabel">Danh sách câu đã làm sai để ôn lại:</label>
+        <div id="wrongList" class="wrong-list"></div>
+      </div>
+
+      <button id="replayBtn" class="btn-primary">🔄 Chơi lại từ đầu</button>
+    </section>
+  </div>
+
+  <!-- QUIZ MODAL -->
+  <div id="quizBackdrop" class="modal-backdrop">
+    <div class="quiz-modal">
+      <div class="quiz-meta">
+        <div class="tag-row">
+          <span class="tag" id="quizTopic">Chủ đề</span>
+          <span class="tag level" id="quizLevel">Nhận biết</span>
+        </div>
+        <span class="tag" id="quizCounter">Rương 1/18</span>
+      </div>
+
+      <div id="quizQuestion" class="quiz-question"></div>
+
+      <div id="quizOptions" class="options-list"></div>
+
+      <div id="quizFeedback" class="feedback-box">
+        <div id="feedbackTitle" class="feedback-title"></div>
+        <div id="feedbackBody"></div>
+      </div>
+
+      <button id="quizContinueBtn" class="btn-primary" style="display:none;">Tiếp tục hành trình (Enter)</button>
+    </div>
+  </div>
+
+  <!-- OUT OF HEARTS MODAL -->
+  <div id="retryBackdrop" class="modal-backdrop">
+    <div class="small-modal">
+      <div style="font-size: 3rem;">💔</div>
+      <h2 style="color: #fca5a5;">Bạn đã hết tim ở màn này!</h2>
+      <p class="subtitle">Đừng nản chí! Hãy thử lại màn hiện tại với 3 tim đầy đủ nhé. Điểm của các màn trước vẫn được giữ nguyên.</p>
+      <button id="retryStageBtn" class="btn-danger">🔁 Thử lại màn này</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. NGÂN HÀNG CÂU HỎI KHTN 9 (ĐẦY ĐỦ 80 CÂU - KHÔNG RÚT GỌN)
+    // =========================================================================
+    const QUESTIONS = [
+      // ==================== KHU 1: DỤNG CỤ, CƠ NĂNG & ÁNH SÁNG (18 CÂU) ====================
+      {
+        id: 1,
+        stage: 1,
+        topic: "Mở đầu",
+        level: "Nhận biết",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Trong phòng thí nghiệm Khoa học tự nhiên 9, dụng cụ nào sau đây dùng để đọc giá trị góc tới, góc khúc xạ và góc phản xạ?",
+        options: {
+          A: "Đèn chiếu sáng và tấm chắn sáng.",
+          B: "Bản bán trụ và bảng chia độ.",
+          C: "Bình cầu có nhánh và phễu chiết.",
+          D: "Cuộn dây dẫn và điện kế nhạy."
+        },
+        correct: "B",
+        explain: "Trong thí nghiệm quang học, bản bán trụ bằng thuỷ tinh kết hợp với bảng chia độ giúp quan sát đường truyền tia sáng và đọc trực tiếp các góc tới, góc phản xạ, góc khúc xạ."
+      },
+      {
+        id: 2,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Nhận biết",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Chiết suất tuyệt đối n của một môi trường trong suốt được xác định bằng công thức nào sau đây (với c là tốc độ ánh sáng trong chân không, v là tốc độ ánh sáng trong môi trường)?",
+        options: {
+          A: "n = v / c.",
+          B: "n = c · v.",
+          C: "n = c / v.",
+          D: "n = c + v."
+        },
+        correct: "C",
+        explain: "Chiết suất tuyệt đối của một môi trường bằng tỉ số giữa tốc độ ánh sáng trong chân không (c) và tốc độ ánh sáng trong môi trường đó (v): n = c / v."
+      },
+      {
+        id: 3,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Thông hiểu",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Điều kiện để xảy ra hiện tượng phản xạ toàn phần tại mặt phân cách giữa hai môi trường trong suốt là gì?",
+        options: {
+          A: "Ánh sáng truyền từ môi trường chiết suất lớn sang nhỏ và góc tới i ≥ iₜₕ.",
+          B: "Ánh sáng truyền từ môi trường chiết suất nhỏ sang lớn và góc tới i ≥ iₜₕ.",
+          C: "Ánh sáng truyền từ môi trường chiết suất lớn sang nhỏ và góc tới i < iₜₕ.",
+          D: "Ánh sáng truyền từ môi trường chiết suất nhỏ sang lớn với mọi giá trị góc tới i."
+        },
+        correct: "A",
+        explain: "Phản xạ toàn phần chỉ xảy ra khi đồng thời thoả mãn hai điều kiện: ánh sáng đi từ môi trường chiết suất lớn sang nhỏ (n₁ > n₂) và góc tới lớn hơn hoặc bằng góc tới hạn (i ≥ iₜₕ)."
+      },
+      {
+        id: 4,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Thông hiểu",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Khi chiếu một chùm sáng trắng hẹp qua lăng kính thuỷ tinh đặt trong không khí, ta thu được dải màu từ đỏ đến tím. Nguyên nhân của hiện tượng này là do:",
+        options: {
+          A: "lăng kính thuỷ tinh đã tự phát ra thêm các ánh sáng màu khác nhau khi có ánh sáng chiếu vào.",
+          B: "tốc độ truyền của mọi ánh sáng đơn sắc trong thuỷ tinh đều bằng nhau nhưng góc tới khác nhau.",
+          C: "ánh sáng màu đỏ bị phản xạ toàn phần hoàn toàn bên trong mặt bên thứ hai của lăng kính.",
+          D: "chiết suất của thuỷ tinh tăng dần từ ánh sáng đỏ đến ánh sáng tím."
+        },
+        correct: "D",
+        explain: "Ánh sáng trắng là hỗn hợp nhiều ánh sáng màu; do chiết suất thuỷ tinh tăng dần từ đỏ đến tím nên tia tím bị lệch nhiều nhất và tia đỏ lệch ít nhất, tạo ra dải màu cầu vồng."
+      },
+      {
+        id: 5,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Nhận biết",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Khoảng cách từ quang tâm O đến tiêu điểm chính F của thấu kính (OF = f) được gọi là gì?",
+        options: {
+          A: "Trục chính của thấu kính.",
+          B: "Quang tâm của thấu kính.",
+          C: "Tiêu điểm chính của thấu kính.",
+          D: "Tiêu cự của thấu kính."
+        },
+        correct: "D",
+        explain: "Tiêu cự của thấu kính (kí hiệu f) được định nghĩa là khoảng cách từ quang tâm O đến tiêu điểm chính F của thấu kính đó."
+      },
+      {
+        id: 6,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Nhận biết",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Khi chiếu một tia sáng tới đi qua quang tâm O của một thấu kính hội tụ (hoặc thấu kính phân kì), tia ló ra khỏi thấu kính có đặc điểm nào sau đây?",
+        options: {
+          A: "Đi qua tiêu điểm chính F ở phía sau thấu kính.",
+          B: "Song song với trục chính của thấu kính đó.",
+          C: "Truyền thẳng không bị đổi hướng.",
+          D: "Bị phản xạ ngược trở lại môi trường ban đầu."
+        },
+        correct: "C",
+        explain: "Với mọi loại thấu kính mỏng (hội tụ hay phân kì), tia sáng tới đi qua quang tâm O luôn tiếp tục truyền thẳng không đổi hướng."
+      },
+      {
+        id: 7,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Nhận biết",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Khi chiếu một tia sáng tới song song với trục chính của một thấu kính hội tụ, tia ló ra khỏi thấu kính có đặc điểm nào sau đây?",
+        options: {
+          A: "Đi qua quang tâm O và truyền thẳng không đổi hướng.",
+          B: "Đi qua tiêu điểm chính F ở phía sau của thấu kính.",
+          C: "Tiếp tục truyền song song với trục chính của thấu kính.",
+          D: "Có đường kéo dài đi qua tiêu điểm trước của thấu kính."
+        },
+        correct: "B",
+        explain: "Theo quy tắc vẽ đường truyền tia sáng đặc biệt qua thấu kính hội tụ, tia tới song song với trục chính sẽ cho tia ló đi qua tiêu điểm chính F ở phía sau thấu kính."
+      },
+      {
+        id: 8,
+        stage: 1,
+        topic: "Mở đầu",
+        level: "Nhận biết",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Để đo thể tích một lượng chất lỏng chính xác trong phòng thí nghiệm Khoa học tự nhiên, người ta thường dùng dụng cụ nào sau đây?",
+        options: {
+          A: "Cốc thuỷ tinh có vạch chia ước lượng.",
+          B: "Ống đong chia độ.",
+          C: "Bình cầu đáy tròn.",
+          D: "Ống nghiệm thuỷ tinh."
+        },
+        correct: "B",
+        explain: "Ống đong chia độ có tiết diện nhỏ và vạch chia chi tiết nên dùng để đo thể tích chất lỏng chính xác hơn cốc thuỷ tinh, bình cầu hay ống nghiệm."
+      },
+      {
+        id: 9,
+        stage: 1,
+        topic: "Mở đầu",
+        level: "Nhận biết",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Trang đầu tiên trong cấu trúc của bài thuyết trình một vấn đề khoa học là:",
+        options: {
+          A: "trang giới thiệu.",
+          B: "trang tiêu đề.",
+          C: "trang câu hỏi.",
+          D: "trang phương pháp."
+        },
+        correct: "B",
+        explain: "Trang đầu tiên của bài thuyết trình khoa học là trang tiêu đề, ghi tên đề tài, họ tên tác giả/nhóm thực hiện và thời gian báo cáo."
+      },
+      {
+        id: 10,
+        stage: 1,
+        topic: "Năng lượng cơ học",
+        level: "Thông hiểu",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Một quả bóng được ném thẳng đứng lên cao. Trong quá trình quả bóng bay lên (bỏ qua sức cản không khí), sự chuyển hoá năng lượng diễn ra như thế nào?",
+        options: {
+          A: "Động năng chuyển hoá dần thành thế năng.",
+          B: "Thế năng chuyển hoá dần thành động năng.",
+          C: "Động năng không đổi, thế năng tăng.",
+          D: "Cơ năng giảm dần theo độ cao."
+        },
+        correct: "A",
+        explain: "Khi bay lên cao, tốc độ quả bóng giảm dần nên động năng giảm, đồng thời độ cao tăng dần nên thế năng tăng — tức là động năng chuyển hoá dần thành thế năng."
+      },
+      {
+        id: 11,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Nhận biết",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Điểm nằm trên trục chính của thấu kính mà mọi tia sáng đi qua điểm đó đều truyền thẳng không bị đổi hướng được gọi là:",
+        options: {
+          A: "tiêu điểm chính.",
+          B: "quang tâm.",
+          C: "tiêu diện.",
+          D: "tâm mặt cầu."
+        },
+        correct: "B",
+        explain: "Quang tâm O là điểm nằm chính giữa thấu kính trên trục chính, có tính chất mọi tia sáng đi qua nó đều truyền thẳng."
+      },
+      {
+        id: 12,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Thông hiểu",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Dưới ánh sáng trắng, ta nhìn thấy một chiếc lá cây có màu xanh lục vì lá cây:",
+        options: {
+          A: "hấp thụ ánh sáng màu xanh lục và phản xạ các ánh sáng màu khác.",
+          B: "phản xạ tốt ánh sáng màu xanh lục và hấp thụ hầu hết các ánh sáng màu khác.",
+          C: "tự phát ra ánh sáng màu xanh lục.",
+          D: "cho tất cả các ánh sáng màu truyền qua."
+        },
+        correct: "B",
+        explain: "Một vật có màu nào dưới ánh sáng trắng là do nó phản xạ tốt ánh sáng màu đó đến mắt ta và hấp thụ hầu hết các ánh sáng màu còn lại."
+      },
+      {
+        id: 13,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Nhận biết",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Ánh sáng đơn sắc là ánh sáng có một màu nhất định và:",
+        options: {
+          A: "luôn bị tách thành dải bảy màu cầu vồng khi qua lăng kính.",
+          B: "không bị tán sắc khi đi qua lăng kính.",
+          C: "chỉ truyền được trong môi trường chân không.",
+          D: "có chiết suất bằng 1 trong mọi môi trường."
+        },
+        correct: "B",
+        explain: "Ánh sáng đơn sắc chỉ gồm một màu duy nhất nên khi đi qua lăng kính nó chỉ bị lệch về phía đáy chứ không bị tách thành nhiều màu (không bị tán sắc)."
+      },
+      {
+        id: 14,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Nhận biết",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Chiết suất có giá trị bằng tỉ số tốc độ ánh sáng trong không khí (hoặc chân không) với:",
+        options: {
+          A: "tốc độ ánh sáng trong môi trường.",
+          B: "độ dày của lớp môi trường ánh sáng truyền qua.",
+          C: "bước sóng ánh sáng trong chân không.",
+          D: "góc tới của tia sáng chiếu vào mặt phân cách."
+        },
+        correct: "A",
+        explain: "Theo định nghĩa n = c / v, chiết suất của một môi trường là tỉ số giữa tốc độ ánh sáng trong chân không (xấp xỉ trong không khí) và tốc độ ánh sáng trong môi trường đó."
+      },
+      {
+        id: 15,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Thông hiểu",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Khi chiếu một tia sáng từ thuỷ tinh (chiết suất n₁ = 1,5) ra không khí (chiết suất n₂ = 1), hiện tượng phản xạ toàn phần xảy ra khi:",
+        options: {
+          A: "góc tới nhỏ hơn góc tới hạn.",
+          B: "góc tới lớn hơn hoặc bằng góc tới hạn.",
+          C: "tia sáng truyền vuông góc với mặt phân cách.",
+          D: "góc khúc xạ bằng 0°."
+        },
+        correct: "B",
+        explain: "Vì ánh sáng đã truyền từ môi trường chiết suất lớn (n₁ = 1,5) sang nhỏ (n₂ = 1), nên chỉ cần góc tới i ≥ iₜₕ là xảy ra phản xạ toàn phần."
+      },
+      {
+        id: 16,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Thông hiểu",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Đặt một vật sáng AB vuông góc với trục chính của một thấu kính hội tụ, nằm ngoài khoảng tiêu cự (d > f). Ảnh A'B' của vật thu được qua thấu kính có đặc điểm là:",
+        options: {
+          A: "ảnh ảo, cùng chiều và lớn hơn vật.",
+          B: "ảnh ảo, ngược chiều và nhỏ hơn vật.",
+          C: "ảnh thật, ngược chiều với vật và hứng được trên màn.",
+          D: "ảnh thật, cùng chiều với vật và hứng được trên màn."
+        },
+        correct: "C",
+        explain: "Mọi vật đặt ngoài khoảng tiêu cự (d > f) của thấu kính hội tụ đều cho ảnh thật, ngược chiều với vật và có thể hứng được trên màn chắn."
+      },
+      {
+        id: 17,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Vận dụng",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Khi chiếu một tia sáng từ không khí vào nước với góc tới i = 45°, tia khúc xạ nằm trong mặt phẳng tới, ở bên kia pháp tuyến so với tia tới và có:",
+        options: {
+          A: "góc khúc xạ r bằng 45°.",
+          B: "góc khúc xạ r lớn hơn 45°.",
+          C: "tia khúc xạ truyền thẳng góc với mặt nước.",
+          D: "góc khúc xạ r nhỏ hơn 45°."
+        },
+        correct: "D",
+        explain: "Khi ánh sáng truyền từ không khí (chiết suất nhỏ hơn) vào nước (chiết suất lớn hơn), tia khúc xạ bị lệch lại gần pháp tuyến nên góc khúc xạ r < i = 45°."
+      },
+      {
+        id: 18,
+        stage: 1,
+        topic: "Ánh sáng",
+        level: "Nhận biết",
+        location: "Khu 1: Dụng cụ, Cơ năng & Ánh sáng",
+        question: "Chiếu một tia sáng tới đi qua quang tâm O của một thấu kính phân kì đặt trong không khí thì tia ló ra khỏi thấu kính sẽ:",
+        options: {
+          A: "tiếp tục truyền thẳng theo phương của tia tới.",
+          B: "truyền song song với trục chính của thấu kính.",
+          C: "đi qua tiêu điểm chính F ở phía sau thấu kính.",
+          D: "phản xạ ngược trở lại môi trường trước thấu kính."
+        },
+        correct: "A",
+        explain: "Tương tự thấu kính hội tụ, tia tới đi qua quang tâm O của thấu kính phân kì luôn truyền thẳng không bị đổi hướng."
+      },
+
+      // ==================== KHU 2: ĐIỆN & ĐIỆN TỪ (15 CÂU) ====================
+      {
+        id: 19,
+        stage: 2,
+        topic: "Điện",
+        level: "Nhận biết",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Hệ thức nào sau đây biểu thị đúng nội dung định luật Ohm đối với một đoạn dây dẫn có điện trở R đặt dưới hiệu điện thế U?",
+        options: {
+          A: "I = U · R.",
+          B: "I = R / U.",
+          C: "I = U / R.",
+          D: "I = U + R."
+        },
+        correct: "C",
+        explain: "Định luật Ohm phát biểu cường độ dòng điện chạy qua dây dẫn tỉ lệ thuận với hiệu điện thế đặt vào hai đầu dây và tỉ lệ nghịch với điện trở của dây: I = U / R."
+      },
+      {
+        id: 20,
+        stage: 2,
+        topic: "Điện",
+        level: "Nhận biết",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Điện trở R của một đoạn dây dẫn hình trụ đồng chất có chiều dài l, tiết diện S và điện trở suất ρ được tính bằng công thức nào sau đây?",
+        options: {
+          A: "R = ρ · l / S.",
+          B: "R = ρ · S / l.",
+          C: "R = l / (ρ · S).",
+          D: "R = ρ · l · S."
+        },
+        correct: "A",
+        explain: "Điện trở dây dẫn tỉ lệ thuận với chiều dài l, tỉ lệ nghịch với tiết diện S và phụ thuộc vào bản chất vật liệu (điện trở suất ρ) theo công thức R = ρ · l / S."
+      },
+      {
+        id: 21,
+        stage: 2,
+        topic: "Điện",
+        level: "Nhận biết",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Hai điện trở R₁ và R₂ mắc nối tiếp với nhau vào hai điểm có hiệu điện thế không đổi. Điện trở tương đương Rtđ của đoạn mạch được tính bằng công thức nào sau đây?",
+        options: {
+          A: "Rtđ = R₁ + R₂.",
+          B: "Rtđ = R₁ · R₂.",
+          C: "Rtđ = R₁ / R₂.",
+          D: "1/Rtđ = 1/R₁ + 1/R₂."
+        },
+        correct: "A",
+        explain: "Trong đoạn mạch mắc nối tiếp, điện trở tương đương bằng tổng các điện trở thành phần: Rtđ = R₁ + R₂."
+      },
+      {
+        id: 22,
+        stage: 2,
+        topic: "Điện từ",
+        level: "Thông hiểu",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Điều kiện để xuất hiện dòng điện cảm ứng trong một cuộn dây dẫn kín đặt trong từ trường là gì?",
+        options: {
+          A: "Cuộn dây dẫn kín luôn đứng yên so với thanh nam châm thẳng.",
+          B: "Từ trường xuyên qua cuộn dây luôn mạnh và không thay đổi.",
+          C: "Cuộn dây dẫn được nối trực tiếp với hai cực của một nguồn pin.",
+          D: "Số đường sức từ xuyên qua tiết diện của cuộn dây biến thiên."
+        },
+        correct: "D",
+        explain: "Dòng điện cảm ứng chỉ xuất hiện trong cuộn dây dẫn kín khi số đường sức từ xuyên qua tiết diện S của cuộn dây biến thiên (tăng hoặc giảm)."
+      },
+      {
+        id: 23,
+        stage: 2,
+        topic: "Điện từ",
+        level: "Nhận biết",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Dòng điện xoay chiều khác với dòng điện một chiều ở đặc điểm cơ bản nào sau đây?",
+        options: {
+          A: "Có chiều luân phiên thay đổi theo thời gian.",
+          B: "Có chiều chạy cố định từ cực dương sang cực âm.",
+          C: "Chỉ gây ra tác dụng nhiệt chứ không có tác dụng từ.",
+          D: "Không thể truyền tải đi xa bằng đường dây dẫn điện."
+        },
+        correct: "A",
+        explain: "Dòng điện một chiều có chiều không đổi, trong khi dòng điện xoay chiều có chiều luân phiên thay đổi theo thời gian."
+      },
+      {
+        id: 24,
+        stage: 2,
+        topic: "Điện từ",
+        level: "Nhận biết",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Thiết bị điện gia dụng nào sau đây hoạt động chủ yếu dựa trên tác dụng nhiệt của dòng điện xoay chiều?",
+        options: {
+          A: "Đèn huỳnh quang dùng để chiếu sáng phòng học.",
+          B: "Ấm đun nước siêu tốc và máy sấy tóc.",
+          C: "Chuông điện báo và rơ le điện từ trong mạch.",
+          D: "Máy chụp cộng hưởng từ dùng trong y học."
+        },
+        correct: "B",
+        explain: "Ấm đun nước siêu tốc và máy sấy tóc đều chuyển hoá phần lớn điện năng thành nhiệt năng để làm nóng nước hoặc không khí."
+      },
+      {
+        id: 25,
+        stage: 2,
+        topic: "Điện từ",
+        level: "Nhận biết",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Hiện tượng nào sau đây chứng tỏ dòng điện xoay chiều có tác dụng phát sáng?",
+        options: {
+          A: "Bếp từ làm nóng nhanh đáy nồi khi nấu thức ăn.",
+          B: "Cuộn dây của nam châm điện hút được các vụn sắt.",
+          C: "Đèn sợi đốt và đèn huỳnh quang phát sáng.",
+          D: "Dòng điện đi qua cơ thể làm các cơ bị co giật."
+        },
+        correct: "C",
+        explain: "Đèn sợi đốt và đèn huỳnh quang phát ra ánh sáng khi có dòng điện xoay chiều chạy qua là biểu hiện trực tiếp của tác dụng phát sáng."
+      },
+      {
+        id: 26,
+        stage: 2,
+        topic: "Điện từ",
+        level: "Thông hiểu",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Trong công nghiệp và đời sống, ứng dụng nào sau đây dựa trên tác dụng từ của dòng điện xoay chiều?",
+        options: {
+          A: "Chế tạo nam châm điện và động cơ điện.",
+          B: "Dùng bình nước nóng để đun nước sinh hoạt.",
+          C: "Dùng máy khử rung tim để cấp cứu bệnh nhân.",
+          D: "Dùng bàn là điện để là phẳng các loại quần áo."
+        },
+        correct: "A",
+        explain: "Nam châm điện và động cơ điện hoạt động nhờ từ trường do dòng điện sinh ra (tác dụng từ), còn bình nước nóng và bàn là dùng tác dụng nhiệt."
+      },
+      {
+        id: 27,
+        stage: 2,
+        topic: "Điện từ",
+        level: "Thông hiểu",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Trong y học, thiết bị nào sau đây ứng dụng tác dụng sinh lí của dòng điện (xung điện) để điều trị cho bệnh nhân?",
+        options: {
+          A: "Đèn sưởi hồng ngoại dùng sưởi ấm.",
+          B: "Máy bơm nước tuần hoàn tự động.",
+          C: "Nồi hấp tiệt trùng dụng cụ y tế.",
+          D: "Máy khử rung tim, phục hồi cơ."
+        },
+        correct: "D",
+        explain: "Máy khử rung tim và máy kích thích phục hồi cơ dùng xung điện nhỏ, được kiểm soát chặt chẽ tác động lên cơ tim và cơ bắp (tác dụng sinh lí)."
+      },
+      {
+        id: 28,
+        stage: 2,
+        topic: "Điện",
+        level: "Nhận biết",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Công thức tính điện trở tương đương Rtđ của đoạn mạch gồm hai điện trở R₁ và R₂ mắc nối tiếp là:",
+        options: {
+          A: "Rtđ = R₁ · R₂ / (R₁ + R₂).",
+          B: "Rtđ = R₁ + R₂.",
+          C: "Rtđ = |R₁ − R₂|.",
+          D: "1/Rtđ = 1/R₁ + 1/R₂."
+        },
+        correct: "B",
+        explain: "Khi hai điện trở R₁, R₂ mắc nối tiếp, điện trở tương đương của đoạn mạch bằng tổng của chúng: Rtđ = R₁ + R₂."
+      },
+      {
+        id: 29,
+        stage: 2,
+        topic: "Điện từ",
+        level: "Nhận biết",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Thiết bị nào sau đây hoạt động dựa trên tác dụng nhiệt của dòng điện xoay chiều?",
+        options: {
+          A: "Quạt điện.",
+          B: "Bàn là (bàn ủi) điện.",
+          C: "Chuông điện.",
+          D: "Đèn LED báo tín hiệu."
+        },
+        correct: "B",
+        explain: "Bàn là điện toả nhiệt khi có dòng điện chạy qua dây đốt nóng để làm phẳng quần áo, hoạt động dựa trên tác dụng nhiệt."
+      },
+      {
+        id: 30,
+        stage: 2,
+        topic: "Điện",
+        level: "Thông hiểu",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Trong đoạn mạch gồm hai điện trở R₁ và R₂ mắc song song, mối quan hệ về cường độ dòng điện trong mạch chính (I) và cường độ dòng điện qua các nhánh (I₁, I₂) là:",
+        options: {
+          A: "I = I₁ = I₂.",
+          B: "I = I₁ + I₂.",
+          C: "I = |I₁ − I₂|.",
+          D: "I = (I₁ + I₂) / 2."
+        },
+        correct: "B",
+        explain: "Trong mạch mắc song song, dòng điện mạch chính được chia ra đi qua các nhánh nên I = I₁ + I₂."
+      },
+      {
+        id: 31,
+        stage: 2,
+        topic: "Điện từ",
+        level: "Nhận biết",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Khi sử dụng điện sinh hoạt không an toàn, dòng điện xoay chiều đi qua cơ thể người gây co giật cơ bắp, nguy hiểm đến tính mạng. Đó là biểu hiện của:",
+        options: {
+          A: "tác dụng từ.",
+          B: "tác dụng nhiệt.",
+          C: "tác dụng sinh lí.",
+          D: "tác dụng phát sáng."
+        },
+        correct: "C",
+        explain: "Hiện tượng dòng điện đi qua cơ thể người hoặc động vật làm co giật cơ, ảnh hưởng hệ thần kinh và tim mạch là tác dụng sinh lí của dòng điện."
+      },
+      {
+        id: 32,
+        stage: 2,
+        topic: "Điện từ",
+        level: "Nhận biết",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Khi cho dòng điện xoay chiều chạy qua bóng đèn LED hoặc bóng đèn ống huỳnh quang trong lớp học, đèn phát ra ánh sáng. Ví dụ này chứng tỏ dòng điện xoay chiều có:",
+        options: {
+          A: "tác dụng sinh lí.",
+          B: "tác dụng từ.",
+          C: "tác dụng phát sáng.",
+          D: "tác dụng nhiệt."
+        },
+        correct: "C",
+        explain: "Bóng đèn LED và đèn huỳnh quang phát sáng khi nối vào nguồn điện xoay chiều là minh chứng cho tác dụng phát sáng của dòng điện."
+      },
+      {
+        id: 33,
+        stage: 2,
+        topic: "Điện từ",
+        level: "Thông hiểu",
+        location: "Khu 2: Điện & Điện từ",
+        question: "Đặt một kim nam châm lại gần một cuộn dây dẫn có dòng điện xoay chiều chạy qua thì thấy kim nam châm bị rung lắc liên tục. Hiện tượng này chứng tỏ dòng điện xoay chiều có:",
+        options: {
+          A: "tác dụng nhiệt.",
+          B: "tác dụng từ.",
+          C: "tác dụng phát sáng.",
+          D: "tác dụng sinh lí."
+        },
+        correct: "B",
+        explain: "Dòng điện xoay chiều tạo ra từ trường đổi chiều liên tục, tác dụng lực từ làm kim nam châm rung lắc — đây là tác dụng từ của dòng điện."
+      },
+
+      // ==================== KHU 3: NĂNG LƯỢNG VỚI CUỘC SỐNG (11 CÂU) ====================
+      {
+        id: 34,
+        stage: 3,
+        topic: "Năng lượng với cuộc sống",
+        level: "Nhận biết",
+        location: "Khu 3: Năng lượng với cuộc sống",
+        question: "Nhận định nào sau đây nêu đúng ưu điểm của năng lượng hoá thạch?",
+        options: {
+          A: "Không phát thải bất kì khí gây hiệu ứng nhà kính nào.",
+          B: "Nguồn năng lượng vô tận, tái tạo nhanh trong vài năm.",
+          C: "Trữ lượng lớn, dễ vận chuyển và chi phí rẻ.",
+          D: "Không gây ô nhiễm môi trường không khí và nguồn nước."
+        },
+        correct: "C",
+        explain: "Nhiên liệu hoá thạch (than, dầu mỏ, khí đốt) có ưu điểm là trữ lượng khai thác lớn, dễ vận chuyển, dễ tích trữ và giá thành tương đối rẻ."
+      },
+      {
+        id: 35,
+        stage: 3,
+        topic: "Năng lượng với cuộc sống",
+        level: "Nhận biết",
+        location: "Khu 3: Năng lượng với cuộc sống",
+        question: "Hạn chế lớn nhất đối với môi trường khi khai thác và đốt cháy nhiều nhiên liệu hoá thạch là gì?",
+        options: {
+          A: "Làm tăng nhanh lượng khí oxygen tinh khiết trong bầu khí quyển.",
+          B: "Chi phí đầu tư ban đầu quá cao và phụ thuộc hoàn toàn thời tiết.",
+          C: "Không thể sử dụng để vận hành các nhà máy nhiệt điện công suất lớn.",
+          D: "Phát thải nhiều khí nhà kính gây biến đổi khí hậu và ô nhiễm."
+        },
+        correct: "D",
+        explain: "Đốt cháy nhiên liệu hoá thạch thải ra lượng lớn khí CO₂, SO₂, NOₓ gây hiệu ứng nhà kính, biến đổi khí hậu và ô nhiễm môi trường."
+      },
+      {
+        id: 36,
+        stage: 3,
+        topic: "Năng lượng với cuộc sống",
+        level: "Nhận biết",
+        location: "Khu 3: Năng lượng với cuộc sống",
+        question: "Nhóm nào sau đây chỉ gồm các nguồn năng lượng tái tạo?",
+        options: {
+          A: "Than đá, dầu mỏ, khí thiên nhiên và năng lượng sinh khối.",
+          B: "Năng lượng Mặt Trời, năng lượng gió, thuỷ triều và sinh khối.",
+          C: "Năng lượng gió, dầu mỏ, năng lượng địa nhiệt và thuỷ điện.",
+          D: "Khí đốt tự nhiên, năng lượng Mặt Trời, than đá và sóng biển."
+        },
+        correct: "B",
+        explain: "Năng lượng Mặt Trời, gió, thuỷ triều và sinh khối đều có khả năng tự bổ sung liên tục trong tự nhiên; còn than đá, dầu mỏ, khí thiên nhiên là năng lượng không tái tạo."
+      },
+      {
+        id: 37,
+        stage: 3,
+        topic: "Năng lượng với cuộc sống",
+        level: "Thông hiểu",
+        location: "Khu 3: Năng lượng với cuộc sống",
+        question: "Phát biểu nào sau đây đúng khi nói về nhược điểm chung của nhiều dạng năng lượng tái tạo hiện nay (như năng lượng Mặt Trời, năng lượng từ gió)?",
+        options: {
+          A: "Gây cạn kiệt nhanh chóng nguồn tài nguyên khoáng sản.",
+          B: "Phát thải lượng lớn khí CO₂ và SO₂ khi vận hành.",
+          C: "Hiệu suất thấp và chi phí đầu tư ban đầu cao.",
+          D: "Không có sẵn trong tự nhiên và phụ thuộc nhập khẩu."
+        },
+        correct: "C",
+        explain: "Các nguồn năng lượng tái tạo như điện gió, điện Mặt Trời thân thiện môi trường nhưng hiện có hiệu suất chuyển đổi chưa cao, phụ thuộc thời tiết và chi phí đầu tư thiết bị ban đầu lớn."
+      },
+      {
+        id: 38,
+        stage: 3,
+        topic: "Năng lượng với cuộc sống",
+        level: "Thông hiểu",
+        location: "Khu 3: Năng lượng với cuộc sống",
+        question: "Dựa vào vòng năng lượng theo vòng tuần hoàn của nước trên Trái Đất, vì sao năng lượng từ gió và dòng chảy đều có nguồn gốc từ Mặt Trời?",
+        options: {
+          A: "Ánh sáng Mặt Trời làm nóng nước, khí quyển, gây bay hơi và tạo gió, mưa.",
+          B: "Mặt Trời trực tiếp đẩy các cánh quạt tuabin gió quay bằng áp suất ánh sáng.",
+          C: "Nước sông chỉ chảy vào ban ngày khi có ánh nắng Mặt Trời chiếu trực tiếp.",
+          D: "Các nhà máy thuỷ điện chỉ hoạt động nhờ các tấm pin Mặt Trời trên đập nước."
+        },
+        correct: "A",
+        explain: "Năng lượng Mặt Trời đốt nóng không khí không đều tạo ra gió, đồng thời làm nước bay hơi, ngưng tụ thành mưa đổ xuống vùng cao rồi chảy thành sông suối."
+      },
+      {
+        id: 39,
+        stage: 3,
+        topic: "Năng lượng với cuộc sống",
+        level: "Vận dụng",
+        location: "Khu 3: Năng lượng với cuộc sống",
+        question: "Việc làm nào sau đây không phải là biện pháp sử dụng hiệu quả năng lượng và bảo vệ môi trường trong gia đình?",
+        options: {
+          A: "Thay thế bóng đèn sợi đốt bằng bóng đèn LED tiết kiệm điện.",
+          B: "Bật điều hoà ở 16 °C đồng thời mở cửa sổ cho thoáng khí.",
+          C: "Tắt hoàn toàn các thiết bị điện như tivi, quạt khi không dùng.",
+          D: "Kê bàn học gần cửa sổ để tận dụng ánh sáng tự nhiên ban ngày."
+        },
+        correct: "B",
+        explain: "Bật điều hoà ở nhiệt độ quá thấp (16 °C) lại mở cửa sổ khiến khí lạnh thất thoát liên tục, làm máy nén chạy hết công suất và gây lãng phí điện năng nghiêm trọng."
+      },
+      {
+        id: 40,
+        stage: 3,
+        topic: "Năng lượng với cuộc sống",
+        level: "Nhận biết",
+        location: "Khu 3: Năng lượng với cuộc sống",
+        question: "Một trong những ưu điểm khiến nhiên liệu hoá thạch (than đá, dầu mỏ, khí đốt) vẫn chiếm tỉ trọng lớn trong sản xuất năng lượng hiện nay là:",
+        options: {
+          A: "hoàn toàn không phát thải khí carbon dioxide khi đốt cháy.",
+          B: "có khả năng tự tái tạo nhanh chóng chỉ sau vài tuần sử dụng.",
+          C: "có sẵn trong tự nhiên, dễ khai thác và toả nhiệt lượng lớn khi đốt cháy.",
+          D: "không cần xây dựng hệ thống đường ống hay kho chứa nhiên liệu."
+        },
+        correct: "C",
+        explain: "Nhiên liệu hoá thạch có sẵn trong vỏ Trái Đất, công nghệ khai thác hoàn thiện và khi đốt cháy toả ra nhiệt lượng rất lớn."
+      },
+      {
+        id: 41,
+        stage: 3,
+        topic: "Năng lượng với cuộc sống",
+        level: "Thông hiểu",
+        location: "Khu 3: Năng lượng với cuộc sống",
+        question: "Nhược điểm chung của năng lượng từ gió và năng lượng mặt trời là:",
+        options: {
+          A: "gây phát thải nhiều khí CO₂ ra bầu khí quyển.",
+          B: "phụ thuộc nhiều vào điều kiện thời tiết và thời gian trong ngày.",
+          C: "nguồn năng lượng này sẽ cạn kiệt sau vài chục năm sử dụng.",
+          D: "chi phí nhiên liệu đầu vào rất đắt đỏ."
+        },
+        correct: "B",
+        explain: "Điện gió và điện mặt trời thiếu tính ổn định vì cường độ gió và ánh nắng thay đổi theo thời tiết, mùa và chu kì ngày – đêm."
+      },
+      {
+        id: 42,
+        stage: 3,
+        topic: "Năng lượng với cuộc sống",
+        level: "Nhận biết",
+        location: "Khu 3: Năng lượng với cuộc sống",
+        question: "Dựa vào sơ đồ vòng năng lượng trên Trái Đất trong sách giáo khoa KHTN 9, năng lượng cung cấp cho các quá trình tự nhiên trên Trái Đất (như vòng tuần hoàn nước, gió, quang hợp của thực vật) bắt nguồn chủ yếu từ:",
+        options: {
+          A: "năng lượng của Mặt Trời.",
+          B: "năng lượng từ các mỏ than đá dưới lòng đất.",
+          C: "năng lượng địa nhiệt từ tâm Trái Đất.",
+          D: "năng lượng thuỷ triều do Mặt Trăng gây ra."
+        },
+        correct: "A",
+        explain: "Mặt Trời là nguồn cung cấp năng lượng chủ yếu duy trì sự sống (quang hợp) và các vòng tuần hoàn tự nhiên như nước, gió trên Trái Đất."
+      },
+      {
+        id: 43,
+        stage: 3,
+        topic: "Năng lượng với cuộc sống",
+        level: "Vận dụng",
+        location: "Khu 3: Năng lượng với cuộc sống",
+        question: "Hành động nào sau đây giúp sử dụng hiệu quả năng lượng và bảo vệ môi trường?",
+        options: {
+          A: "Bật điều hoà nhiệt độ ở mức 16 °C và mở rộng cửa sổ cho thoáng khí.",
+          B: "Tận dụng ánh sáng và gió tự nhiên cho phòng học, tắt đèn và quạt khi ra khỏi lớp.",
+          C: "Sử dụng bếp than tổ ong đun nấu hằng ngày trong khu dân cư đông đúc.",
+          D: "Để sạc điện thoại và máy tính cắm liên tục vào ổ điện ngay cả khi đã sạc đầy."
+        },
+        correct: "B",
+        explain: "Tận dụng ánh sáng, gió tự nhiên và tắt thiết bị điện khi không sử dụng giúp giảm tiêu thụ điện năng và hạn chế phát thải từ các nhà máy điện."
+      },
+      {
+        id: 44,
+        stage: 3,
+        topic: "Năng lượng với cuộc sống",
+        level: "Thông hiểu",
+        location: "Khu 3: Năng lượng với cuộc sống",
+        question: "Việc đốt cháy lượng lớn nhiên liệu hoá thạch (than đá, xăng, dầu) trong sản xuất và giao thông gây ra hậu quả môi trường nghiêm trọng nào sau đây?",
+        options: {
+          A: "Làm giảm nồng độ khí oxygen trong nước biển.",
+          B: "Phát thải khí CO₂ gây hiệu ứng nhà kính và các khí SO₂, NOₓ gây mưa acid.",
+          C: "Làm tăng độ phì nhiêu của đất trồng.",
+          D: "Giúp tầng ozone dày lên nhanh chóng."
+        },
+        correct: "B",
+        explain: "Quá trình đốt nhiên liệu hoá thạch sinh ra khí CO₂ làm Trái Đất nóng lên (hiệu ứng nhà kính) và các khí SO₂, NOₓ kết hợp với nước mưa tạo thành mưa acid."
+      },
+
+      // ==================== KHU 4: KIM LOẠI, TÁCH KIM LOẠI & HỢP KIM (23 CÂU) ====================
+      {
+        id: 45,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Tính chất vật lí chung của kim loại gồm những tính chất nào sau đây?",
+        options: {
+          A: "Tính dẻo, dẫn điện, dẫn nhiệt và ánh kim.",
+          B: "Tính cứng, tính giòn, không dẫn điện và không tan.",
+          C: "Tính đàn hồi, dẫn nhiệt kém và khối lượng riêng nhỏ.",
+          D: "Tính dễ bay hơi, dẫn điện tốt và có màu sắc sặc sỡ."
+        },
+        correct: "A",
+        explain: "Bốn tính chất vật lí chung đặc trưng của kim loại là: tính dẻo, tính dẫn điện, tính dẫn nhiệt và ánh kim."
+      },
+      {
+        id: 46,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Kim loại nào sau đây có tính dẫn điện và dẫn nhiệt tốt nhất trong các kim loại?",
+        options: {
+          A: "Cu.",
+          B: "Al.",
+          C: "Ag.",
+          D: "Au."
+        },
+        correct: "C",
+        explain: "Thứ tự giảm dần độ dẫn điện của các kim loại tiêu biểu là Ag > Cu > Au > Al > Fe, nên bạc (Ag) dẫn điện và dẫn nhiệt tốt nhất."
+      },
+      {
+        id: 47,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Thông hiểu",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Dãy các kim loại nào sau đây được sắp xếp đúng theo chiều giảm dần mức độ hoạt động hoá học?",
+        options: {
+          A: "K, Na, Mg, Al, Fe, Cu, Ag.",
+          B: "Na, K, Al, Mg, Fe, Cu, Ag.",
+          C: "Ag, Cu, Fe, Al, Mg, Na, K.",
+          D: "K, Mg, Na, Fe, Al, Cu, Ag."
+        },
+        correct: "A",
+        explain: "Theo dãy hoạt động hoá học của kim loại, mức độ hoạt động hoá học giảm dần theo đúng thứ tự: K, Na, Mg, Al, Zn, Fe, Pb, (H), Cu, Ag, Au."
+      },
+      {
+        id: 48,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Thông hiểu",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Dãy các kim loại nào sau đây đều tác dụng được với dung dịch hydrochloric acid (HCl) giải phóng khí hydrogen (H₂)?",
+        options: {
+          A: "Cu, Ag, Au.",
+          B: "Mg, Zn, Fe.",
+          C: "Fe, Cu, Al.",
+          D: "Zn, Mg, Ag."
+        },
+        correct: "B",
+        explain: "Chỉ những kim loại đứng trước H trong dãy hoạt động hoá học mới tác dụng được với dung dịch HCl sinh ra khí H₂; Mg, Zn, Fe đều đứng trước H (còn Cu, Ag, Au đứng sau H)."
+      },
+      {
+        id: 49,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Thông hiểu",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Nhúng một đinh sắt sạch vào ống nghiệm chứa dung dịch copper(II) sulfate (CuSO₄) màu xanh. Hiện tượng quan sát được sau một thời gian là gì?",
+        options: {
+          A: "Có khí không màu thoát ra liên tục và đinh sắt không thay đổi.",
+          B: "Có lớp kim loại màu đỏ bám lên đinh sắt, màu xanh nhạt dần.",
+          C: "Không có bất kì hiện tượng hoá học nào xảy ra trong ống nghiệm.",
+          D: "Dung dịch chuyển sang màu đỏ nâu và xuất hiện kết tủa màu trắng."
+        },
+        correct: "B",
+        explain: "Fe hoạt động mạnh hơn Cu nên đẩy Cu ra khỏi muối: Fe + CuSO₄ → FeSO₄ + Cu; đồng màu đỏ bám vào đinh sắt và màu xanh của CuSO₄ nhạt dần."
+      },
+      {
+        id: 50,
+        stage: 4,
+        topic: "Tách kim loại & Hợp kim",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Trong công nghiệp luyện kim, chất nào sau đây được dùng để tách kim loại sắt ra khỏi iron(III) oxide (Fe₂O₃) ở nhiệt độ cao?",
+        options: {
+          A: "Khí oxygen tinh khiết (O₂).",
+          B: "Dung dịch hydrochloric acid.",
+          C: "Khí chlorine khô (Cl₂).",
+          D: "Carbon monoxide (CO)."
+        },
+        correct: "D",
+        explain: "Trong lò cao luyện gang, khí CO khử Fe₂O₃ ở nhiệt độ cao tạo thành sắt: Fe₂O₃ + 3CO → 2Fe + 3CO₂."
+      },
+      {
+        id: 51,
+        stage: 4,
+        topic: "Tách kim loại & Hợp kim",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Trong công nghiệp, kim loại nhôm được sản xuất từ quặng bauxite (thành phần chính là Al₂O₃) bằng phương pháp nào sau đây?",
+        options: {
+          A: "Thuỷ luyện bằng dung dịch muối bạc.",
+          B: "Nhiệt luyện bằng khí carbon monoxide.",
+          C: "Điện phân nóng chảy có cryolite.",
+          D: "Nung nóng trực tiếp Al₂O₃ ngoài không khí."
+        },
+        correct: "C",
+        explain: "Nhôm là kim loại hoạt động hoá học mạnh nên được tách bằng phương pháp điện phân nóng chảy Al₂O₃ có thêm cryolite để hạ nhiệt độ nóng chảy."
+      },
+      {
+        id: 52,
+        stage: 4,
+        topic: "Tách kim loại & Hợp kim",
+        level: "Thông hiểu",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Để tách kim loại kẽm ra khỏi quặng sphalerite (chứa ZnS), người ta đốt quặng trong không khí tạo thành ZnO, sau đó tách kẽm khỏi ZnO ở nhiệt độ cao bằng chất nào sau đây?",
+        options: {
+          A: "Carbon (than).",
+          B: "Khí nitrogen khô.",
+          C: "Nước tinh khiết.",
+          D: "Đá vôi nghiền nhỏ."
+        },
+        correct: "A",
+        explain: "Kẽm là kim loại hoạt động trung bình nên tách được bằng phương pháp nhiệt luyện dùng carbon (than) ở nhiệt độ cao: ZnO + C → Zn + CO."
+      },
+      {
+        id: 53,
+        stage: 4,
+        topic: "Tách kim loại & Hợp kim",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Hợp kim là vật liệu kim loại có chứa ít nhất một kim loại cơ bản và thành phần nào sau đây?",
+        options: {
+          A: "Chỉ gồm các oxide kim loại khác nhau.",
+          B: "Chỉ gồm các chất khí bị hoà tan.",
+          C: "Hoàn toàn là các hợp chất hữu cơ.",
+          D: "Kim loại hoặc phi kim khác."
+        },
+        correct: "D",
+        explain: "Hợp kim là vật liệu kim loại chứa một kim loại cơ bản cùng một hoặc nhiều nguyên tố kim loại khác hoặc phi kim khác (như C trong gang, thép)."
+      },
+      {
+        id: 54,
+        stage: 4,
+        topic: "Tách kim loại & Hợp kim",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Hợp kim đuy-ra (duralumin) nhẹ tương đương nhôm nhưng bền và cứng hơn nhiều, được dùng làm vật liệu chế tạo máy bay, ô tô. Kim loại cơ bản của hợp kim đuy-ra là kim loại nào sau đây?",
+        options: {
+          A: "Fe.",
+          B: "Cu.",
+          C: "Al.",
+          D: "Zn."
+        },
+        correct: "C",
+        explain: "Đuy-ra (duralumin) là hợp kim có kim loại cơ bản là nhôm (Al) chiếm trên 90%, pha thêm một lượng nhỏ Cu, Mg, Mn, Si để tăng độ bền cứng."
+      },
+      {
+        id: 55,
+        stage: 4,
+        topic: "Tách kim loại & Hợp kim",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Gang và thép đều là hợp kim của sắt với carbon và một số nguyên tố khác, trong đó hàm lượng carbon trong thép có đặc điểm nào sau đây?",
+        options: {
+          A: "Chiếm dưới 2% khối lượng của hợp kim.",
+          B: "Chiếm từ 2% đến 5% khối lượng của hợp kim.",
+          C: "Chiếm trên 5% khối lượng của hợp kim.",
+          D: "Chiếm đúng 10% khối lượng của hợp kim."
+        },
+        correct: "A",
+        explain: "Thép có hàm lượng carbon dưới 2% (dẻo, bền, dễ rèn), còn gang có hàm lượng carbon từ 2% đến 5% (cứng nhưng giòn hơn)."
+      },
+      {
+        id: 56,
+        stage: 4,
+        topic: "Tách kim loại & Hợp kim",
+        level: "Thông hiểu",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Nguyên tắc của quá trình sản xuất thép từ gang trong lò thổi là gì?",
+        options: {
+          A: "Bổ sung thêm than cốc vào gang lỏng để tăng hàm lượng carbon lên trên 5%.",
+          B: "Hoà tan gang trong dung dịch acid HCl đặc rồi đem cô cạn thu sản phẩm rắn.",
+          C: "Điện phân nóng chảy gang lỏng trong bể điện phân để thu lấy sắt tinh khiết.",
+          D: "Thổi khí oxygen vào gang nóng chảy để làm giảm các tạp chất."
+        },
+        correct: "D",
+        explain: "Sản xuất thép từ gang nhằm giảm hàm lượng carbon (xuống dưới 2%) và các tạp chất Si, Mn, S, P bằng cách thổi khí oxygen vào gang nóng chảy để oxi hoá chúng."
+      },
+      {
+        id: 57,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Tính chất vật lí chung của các kim loại gồm:",
+        options: {
+          A: "tính dẻo, tính dẫn điện, tính dẫn nhiệt và ánh kim.",
+          B: "tính giòn, cách điện, cách nhiệt và không có ánh kim.",
+          C: "tính đàn hồi, dễ bay hơi và dẫn điện kém.",
+          D: "trạng thái khí ở điều kiện thường và dẫn nhiệt tốt."
+        },
+        correct: "A",
+        explain: "Mọi kim loại đều có bốn tính chất vật lí chung là tính dẻo, tính dẫn điện, tính dẫn nhiệt và ánh kim."
+      },
+      {
+        id: 58,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Thông hiểu",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Đồng (Cu) và nhôm (Al) thường được dùng làm lõi dây dẫn điện dân dụng vì chúng có:",
+        options: {
+          A: "tính dẫn điện tốt và có thể kéo thành sợi dài.",
+          B: "nhiệt độ nóng chảy thấp và rất giòn.",
+          C: "khối lượng riêng lớn nhất trong các kim loại.",
+          D: "tính nhiễm từ mạnh nên dễ hút các vật bằng sắt."
+        },
+        correct: "A",
+        explain: "Đồng và nhôm có độ dẫn điện cao, tính dẻo tốt nên dễ kéo thành sợi dây dẫn dài và có giá thành phù hợp hơn bạc."
+      },
+      {
+        id: 59,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Kim loại nào sau đây tồn tại ở thể lỏng ở điều kiện nhiệt độ thường (khoảng 25 °C) và được dùng trong nhiệt kế y tế truyền thống?",
+        options: {
+          A: "Thuỷ ngân (Hg).",
+          B: "Nhôm (Al).",
+          C: "Sắt (Fe).",
+          D: "Đồng (Cu)."
+        },
+        correct: "A",
+        explain: "Hầu hết kim loại ở thể rắn ở nhiệt độ thường, duy nhất thuỷ ngân (Hg) nóng chảy ở −39 °C nên tồn tại ở thể lỏng ở 25 °C."
+      },
+      {
+        id: 60,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Thông hiểu",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Dãy kim loại nào sau đây được sắp xếp đúng theo chiều giảm dần mức độ hoạt động hoá học?",
+        options: {
+          A: "Na, Mg, Fe, Cu.",
+          B: "Mg, Na, Fe, Ag.",
+          C: "Cu, Fe, Mg, Na.",
+          D: "Ag, Cu, Fe, Mg."
+        },
+        correct: "A",
+        explain: "Dựa vào dãy hoạt động hoá học của kim loại, thứ tự hoạt động giảm dần đúng là Na > Mg > Fe > Cu."
+      },
+      {
+        id: 61,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Trong dãy hoạt động hoá học của kim loại, kim loại nào sau đây đứng trước hydrogen (H)?",
+        options: {
+          A: "Đồng (Cu).",
+          B: "Kẽm (Zn).",
+          C: "Bạc (Ag).",
+          D: "Vàng (Au)."
+        },
+        correct: "B",
+        explain: "Kẽm (Zn) đứng trước H nên phản ứng được với dung dịch acid loãng giải phóng H₂; còn Cu, Ag, Au đều đứng sau H."
+      },
+      {
+        id: 62,
+        stage: 4,
+        topic: "Tách kim loại & Hợp kim",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Trong công nghiệp sản xuất nhôm bằng phương pháp điện phân nóng chảy aluminium oxide (Al₂O₃), người ta hoà tan Al₂O₃ trong chất nào sau đây để hạ nhiệt độ nóng chảy của hỗn hợp xuống khoảng 900 °C?",
+        options: {
+          A: "Cát trắng (SiO₂).",
+          B: "Đá vôi (CaCO₃).",
+          C: "Muối ăn (NaCl).",
+          D: "Cryolite (Na₃AlF₆)."
+        },
+        correct: "D",
+        explain: "Al₂O₃ nguyên chất nóng chảy ở khoảng 2050 °C; khi trộn thêm cryolite (Na₃AlF₆), nhiệt độ nóng chảy giảm xuống khoảng 900 °C giúp tiết kiệm rất nhiều năng lượng."
+      },
+      {
+        id: 63,
+        stage: 4,
+        topic: "Tách kim loại & Hợp kim",
+        level: "Nhận biết",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Trong công nghiệp sản xuất gang, sắt (Fe) được tách ra khỏi iron(III) oxide (Fe₂O₃) ở nhiệt độ cao bằng khí:",
+        options: {
+          A: "carbon monoxide (CO).",
+          B: "oxygen (O₂).",
+          C: "hydrogen chloride (HCl).",
+          D: "chlorine (Cl₂)."
+        },
+        correct: "A",
+        explain: "Khí carbon monoxide (CO) sinh ra từ phản ứng đốt than cốc sẽ khử Fe₂O₃ ở nhiệt độ cao tạo ra sắt nóng chảy theo phương trình: Fe₂O₃ + 3CO → 2Fe + 3CO₂."
+      },
+      {
+        id: 64,
+        stage: 4,
+        topic: "Tách kim loại & Hợp kim",
+        level: "Thông hiểu",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Để tách kẽm (Zn) ra khỏi quặng chứa zinc sulfide (ZnS), người ta đốt quặng trong khí oxygen tạo thành zinc oxide (ZnO), sau đó nung nóng hỗn hợp zinc oxide với chất nào sau đây?",
+        options: {
+          A: "Kim loại bạc (Ag).",
+          B: "Khí nitrogen (N₂).",
+          C: "Dung dịch sulfuric acid loãng.",
+          D: "Carbon (than cốc)."
+        },
+        correct: "D",
+        explain: "Khi nung hỗn hợp ZnO với carbon (than cốc) ở nhiệt độ cao, carbon chiếm oxygen của ZnO để giải phóng kẽm: ZnO + C → Zn + CO."
+      },
+      {
+        id: 65,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Thông hiểu",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Cho một đinh sắt (Fe) sạch vào ống nghiệm đựng dung dịch copper(II) sulfate (CuSO₄) màu xanh lam. Sau một thời gian, hiện tượng quan sát được là:",
+        options: {
+          A: "có lớp kim loại màu đỏ bám ngoài đinh sắt và màu xanh của dung dịch nhạt dần.",
+          B: "có khí không màu thoát ra mạnh và dung dịch chuyển sang màu hồng.",
+          C: "xuất hiện kết tủa màu trắng và đinh sắt không thay đổi.",
+          D: "không có hiện tượng hoá học nào xảy ra."
+        },
+        correct: "A",
+        explain: "Vì Fe đứng trước Cu trong dãy hoạt động hoá học nên xảy ra phản ứng Fe + CuSO₄ → FeSO₄ + Cu, tạo lớp đồng màu đỏ bám ngoài đinh sắt và làm nhạt màu xanh dung dịch."
+      },
+      {
+        id: 66,
+        stage: 4,
+        topic: "Kim loại & Dãy hoạt động hoá học",
+        level: "Thông hiểu",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Theo ý nghĩa của dãy hoạt động hoá học kim loại, nhận định nào sau đây là đúng?",
+        options: {
+          A: "Kim loại đứng trước H phản ứng được với một số dung dịch acid (HCl, H₂SO₄ loãng) giải phóng khí hydrogen.",
+          B: "Mọi kim loại đứng trước H đều phản ứng mãnh liệt với nước ở nhiệt độ thường.",
+          C: "Kim loại đứng sau đẩy được kim loại đứng trước ra khỏi dung dịch muối.",
+          D: "Mức độ hoạt động hoá học của kim loại tăng dần từ trái sang phải."
+        },
+        correct: "A",
+        explain: "Các kim loại đứng trước H có khả năng tác dụng với dung dịch HCl hoặc H₂SO₄ loãng giải phóng khí H₂; mức độ hoạt động giảm dần từ trái sang phải và kim loại mạnh hơn đẩy kim loại yếu hơn ra khỏi muối."
+      },
+      {
+        id: 67,
+        stage: 4,
+        topic: "Tách kim loại & Hợp kim",
+        level: "Thông hiểu",
+        location: "Khu 4: Kim loại, Tách kim loại & Hợp kim",
+        question: "Hợp kim đuy-ra (duralumin) có thành phần chủ yếu là nhôm (Al) cùng với đồng (Cu), magnesium (Mg),... được dùng rộng rãi để chế tạo vỏ máy bay, ô tô,… vì có tính chất:",
+        options: {
+          A: "rất nặng, dẫn từ mạnh và dễ bị gỉ trong không khí.",
+          B: "có khối lượng riêng lớn hơn chì và rất giòn.",
+          C: "nhẹ như nhôm nhưng bền và cứng hơn nhôm nhiều.",
+          D: "dễ nóng chảy ở nhiệt độ dưới 100 °C."
+        },
+        correct: "C",
+        explain: "Hợp kim đuy-ra giữ được ưu điểm khối lượng riêng nhỏ (nhẹ như nhôm) nhưng vượt trội về độ cứng và độ bền cơ học, rất lí tưởng cho ngành hàng không và ô tô."
+      },
+
+      // ==================== KHU 5: PHI KIM & HỢP CHẤT HỮU CƠ (13 CÂU) ====================
+      {
+        id: 68,
+        stage: 5,
+        topic: "Phi kim",
+        level: "Nhận biết",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Nhận định nào sau đây nêu đúng điểm khác nhau cơ bản về tính chất vật lí giữa đa số phi kim và kim loại ở điều kiện thường?",
+        options: {
+          A: "Đa số phi kim có ánh kim sáng và dễ kéo sợi mỏng hơn so với kim loại.",
+          B: "Đa số phi kim dẫn điện, dẫn nhiệt kém hơn rất nhiều so với kim loại.",
+          C: "Đa số phi kim có nhiệt độ nóng chảy và khối lượng riêng cao hơn kim loại.",
+          D: "Đa số phi kim đều tồn tại ở thể rắn trong khi kim loại đều ở thể khí."
+        },
+        correct: "B",
+        explain: "Trái ngược với kim loại dẫn điện, dẫn nhiệt tốt, đa số các phi kim không dẫn điện hoặc dẫn điện, dẫn nhiệt rất kém (trừ than chì dẫn điện được)."
+      },
+      {
+        id: 69,
+        stage: 5,
+        topic: "Phi kim",
+        level: "Thông hiểu",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Điểm khác nhau cơ bản về tính chất hoá học giữa phi kim và kim loại là:",
+        options: {
+          A: "kim loại thường tạo oxide base, phi kim thường tạo oxide acid.",
+          B: "trong phản ứng, phi kim dễ nhường electron còn kim loại dễ nhận electron.",
+          C: "tất cả các phi kim đều tác dụng mạnh với dung dịch HCl giải phóng khí H₂.",
+          D: "ở điều kiện thường, kim loại đều ở thể khí còn phi kim đều ở thể rắn."
+        },
+        correct: "A",
+        explain: "Khi tác dụng với oxygen, kim loại thường tạo ra oxide base (như CuO, MgO), còn phi kim thường tạo ra oxide acid (như CO₂, SO₂)."
+      },
+      {
+        id: 70,
+        stage: 5,
+        topic: "Phi kim",
+        level: "Nhận biết",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Than hoạt tính được sử dụng rộng rãi trong khẩu trang phòng độc và lõi máy lọc nước sinh hoạt là nhờ tính chất nào sau đây của carbon?",
+        options: {
+          A: "Tính dẫn điện tốt ở điều kiện thường.",
+          B: "Tính cứng rất cao như tinh thể kim cương.",
+          C: "Tính hấp phụ chất khí và chất tan.",
+          D: "Khả năng phản ứng mạnh với nước lạnh."
+        },
+        correct: "C",
+        explain: "Than hoạt tính có cấu trúc xốp với diện tích bề mặt rất lớn nên có tính hấp phụ mạnh các chất khí độc, mùi hôi và chất màu, chất tan trong nước."
+      },
+      {
+        id: 71,
+        stage: 5,
+        topic: "Phi kim",
+        level: "Nhận biết",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Trong xử lí nước sinh hoạt, khí chlorine (Cl₂) thường được sử dụng với mục đích chính nào sau đây?",
+        options: {
+          A: "Làm tăng độ cứng và bổ sung khoáng chất cho nước.",
+          B: "Khử trùng, diệt vi khuẩn có hại trong nguồn nước.",
+          C: "Tạo bọt và làm thơm nước trước khi đưa vào đường ống.",
+          D: "Loại bỏ hoàn toàn các hạt cát và rác thải kích thước lớn."
+        },
+        correct: "B",
+        explain: "Khí chlorine khi hoà tan vào nước tạo thành nước chlorine có tính oxi hoá mạnh giúp khử trùng và tiêu diệt vi khuẩn gây bệnh."
+      },
+      {
+        id: 72,
+        stage: 5,
+        topic: "Hợp chất hữu cơ – Hydrocarbon – Alkane",
+        level: "Nhận biết",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Hợp chất hữu cơ là hợp chất của carbon, ngoại trừ nhóm chất nào sau đây?",
+        options: {
+          A: "Các hydrocarbon và các dẫn xuất của hydrocarbon.",
+          B: "Các hợp chất chứa C, H, N như urea CO(NH₂)₂.",
+          C: "Các hợp chất chứa C, H, O như C₂H₅OH, CH₃COOH.",
+          D: "Khí CO, khí CO₂ và các muối carbonate,..."
+        },
+        correct: "D",
+        explain: "Các oxide của carbon (CO, CO₂), carbonic acid (H₂CO₃), muối carbonate, carbide,... tuy chứa carbon nhưng được xếp vào hợp chất vô cơ."
+      },
+      {
+        id: 73,
+        stage: 5,
+        topic: "Hợp chất hữu cơ – Hydrocarbon – Alkane",
+        level: "Thông hiểu",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Dãy các chất nào sau đây chỉ gồm các hydrocarbon?",
+        options: {
+          A: "CH₄, C₂H₅OH, C₃H₈.",
+          B: "CH₄, C₂H₆, C₃H₈.",
+          C: "CO₂, C₂H₆, CH₃COOH.",
+          D: "C₂H₄, CH₃Cl, C₄H₁₀."
+        },
+        correct: "B",
+        explain: "Hydrocarbon là hợp chất hữu cơ mà phân tử chỉ gồm hai nguyên tố C và H; chỉ có dãy CH₄, C₂H₆, C₃H₈ thoả mãn (các dãy khác có chứa O hoặc Cl)."
+      },
+      {
+        id: 74,
+        stage: 5,
+        topic: "Hợp chất hữu cơ – Hydrocarbon – Alkane",
+        level: "Nhận biết",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Alkane là những hydrocarbon mạch hở mà trong phân tử chỉ chứa loại liên kết nào sau đây?",
+        options: {
+          A: "Ít nhất một liên kết ba.",
+          B: "Ít nhất một liên kết đôi.",
+          C: "Các liên kết đơn.",
+          D: "Hai liên kết đôi xen kẽ."
+        },
+        correct: "C",
+        explain: "Alkane là các hydrocarbon no, mạch hở nên trong phân tử chỉ chứa các liên kết đơn C−C và C−H."
+      },
+      {
+        id: 75,
+        stage: 5,
+        topic: "Hợp chất hữu cơ – Hydrocarbon – Alkane",
+        level: "Nhận biết",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Công thức chung của các alkane là công thức nào sau đây?",
+        options: {
+          A: "CₙH₂ₙ (n ≥ 2).",
+          B: "CₙH₂ₙ₋₂ (n ≥ 2).",
+          C: "CₙH₂ₙ₊₁ (n ≥ 1).",
+          D: "CₙH₂ₙ₊₂ (n ≥ 1)."
+        },
+        correct: "D",
+        explain: "Các alkane như methane (CH₄), ethane (C₂H₆), propane (C₃H₈), butane (C₄H₁₀) đều tuân theo công thức chung CₙH₂ₙ₊₂ với n ≥ 1."
+      },
+      {
+        id: 76,
+        stage: 5,
+        topic: "Phi kim",
+        level: "Nhận biết",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Đơn chất phi kim nào sau đây được dùng phổ biến để khử trùng nước sinh hoạt và sản xuất chất tẩy rửa?",
+        options: {
+          A: "Lưu huỳnh (S).",
+          B: "Khí chlorine (Cl₂).",
+          C: "Carbon (C).",
+          D: "Phosphorus (P)."
+        },
+        correct: "B",
+        explain: "Khí chlorine (Cl₂) có khả năng diệt khuẩn và tẩy màu mạnh nên được dùng rộng rãi trong xử lí nước sinh hoạt và sản xuất nước Javel, chất tẩy rửa."
+      },
+      {
+        id: 77,
+        stage: 5,
+        topic: "Phi kim",
+        level: "Thông hiểu",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Điểm khác nhau cơ bản về tính chất hoá học giữa phi kim và kim loại khi phản ứng với oxygen là:",
+        options: {
+          A: "kim loại thường tạo thành oxide base, còn phi kim thường tạo thành oxide acid.",
+          B: "kim loại luôn tạo thành oxide acid, còn phi kim luôn tạo thành oxide base.",
+          C: "cả kim loại và phi kim đều không thể phản ứng với oxygen ở nhiệt độ cao.",
+          D: "kim loại tạo hợp chất khí, còn phi kim tạo hợp chất rắn có ánh kim."
+        },
+        correct: "A",
+        explain: "Khi cháy trong oxygen, kim loại thường tạo ra oxide base (ví dụ 2Mg + O₂ → 2MgO), còn phi kim thường tạo ra oxide acid (ví dụ S + O₂ → SO₂)."
+      },
+      {
+        id: 78,
+        stage: 5,
+        topic: "Hợp chất hữu cơ – Hydrocarbon – Alkane",
+        level: "Nhận biết",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Hợp chất hữu cơ là hợp chất của nguyên tố nào sau đây (trừ CO, CO₂, các muối carbonate,...)?",
+        options: {
+          A: "Nitrogen.",
+          B: "Carbon.",
+          C: "Sulfur.",
+          D: "Phosphorus."
+        },
+        correct: "B",
+        explain: "Mọi hợp chất hữu cơ đều bắt buộc chứa nguyên tố carbon (trừ một số ít hợp chất vô cơ như CO, CO₂, H₂CO₃ và muối carbonate)."
+      },
+      {
+        id: 79,
+        stage: 5,
+        topic: "Hợp chất hữu cơ – Hydrocarbon – Alkane",
+        level: "Nhận biết",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Hydrocarbon là loại hợp chất hữu cơ mà thành phần phân tử chỉ chứa các nguyên tố:",
+        options: {
+          A: "carbon và nitrogen.",
+          B: "carbon và oxygen.",
+          C: "hydrogen và oxygen.",
+          D: "carbon và hydrogen."
+        },
+        correct: "D",
+        explain: "Tên gọi hydrocarbon thể hiện rõ thành phần phân tử chỉ gồm hai nguyên tố là hydrogen (H) và carbon (C)."
+      },
+      {
+        id: 80,
+        stage: 5,
+        topic: "Hợp chất hữu cơ – Hydrocarbon – Alkane",
+        level: "Thông hiểu",
+        location: "Khu 5: Phi kim & Hợp chất hữu cơ",
+        question: "Dãy các chất nào sau đây đều là hợp chất hữu cơ?",
+        options: {
+          A: "CH₄, C₂H₆, CaCO₃.",
+          B: "C₃H₈, C₂H₅OH, CH₄.",
+          C: "CO₂, C₄H₁₀, NaHCO₃.",
+          D: "CH₄, CO, C₂H₄."
+        },
+        correct: "B",
+        explain: "C₃H₈, C₂H₅OH và CH₄ đều là hợp chất hữu cơ; các đáp án còn lại đều lẫn hợp chất vô cơ là CaCO₃ (A), CO₂ và NaHCO₃ (C), CO (D)."
+      }
+    ];
+
+    // =========================================================================
+    // 2. CẤU HÌNH 5 MÀN CHƠI & CHỦ ĐỀ MÀU SẮC (LƯỚI 12×8)
+    // =========================================================================
+    const COLS = 12;
+    const ROWS = 8;
+    const TILE = 80; // 12*80 = 960, 8*80 = 640
+    const MAX_HEARTS = 3;
+
+    const STAGE_THEMES = {
+      1: {
+        name: "Khu 1: Phòng Quang học",
+        floorA: "#0c223d",
+        floorB: "#102b4c",
+        gridLine: "rgba(56, 189, 248, 0.12)",
+        wallTop: "#1e4b7a",
+        wallSide: "#0f2c4d",
+        wallStroke: "#38bdf8",
+        portalGlow: "#38bdf8",
+        // 1 = tường/đá, 0 = đường đi (luôn giữ ô (0,0) xuất phát và (11,7) cổng trống)
+        walls: [
+          [2,1],[2,2],[2,5],[5,1],[5,2],[5,5],[5,6],[8,2],[8,3],[8,6],[9,6],[3,6],[10,1],[10,2]
+        ]
+      },
+      2: {
+        name: "Khu 2: Trạm Điện từ",
+        floorA: "#1e1338",
+        floorB: "#261847",
+        gridLine: "rgba(250, 204, 21, 0.12)",
+        wallTop: "#4c2a85",
+        wallSide: "#2b1654",
+        wallStroke: "#facc15",
+        portalGlow: "#facc15",
+        walls: [
+          [1,3],[2,3],[4,1],[4,2],[4,5],[6,3],[6,4],[7,1],[7,6],[9,2],[9,3],[9,5],[10,5],[3,6]
+        ]
+      },
+      3: {
+        name: "Khu 3: Thung lũng Năng lượng",
+        floorA: "#0c2b1e",
+        floorB: "#113827",
+        gridLine: "rgba(52, 211, 153, 0.12)",
+        wallTop: "#1f6e4b",
+        wallSide: "#10402b",
+        wallStroke: "#34d399",
+        portalGlow: "#4ade80",
+        walls: [
+          [2,1],[3,1],[2,4],[2,5],[5,2],[5,3],[6,5],[6,6],[8,1],[8,2],[9,4],[9,5],[4,6],[10,2]
+        ]
+      },
+      4: {
+        name: "Khu 4: Lò Luyện kim",
+        floorA: "#2b1212",
+        floorB: "#381818",
+        gridLine: "rgba(251, 146, 60, 0.12)",
+        wallTop: "#7c2d12",
+        wallSide: "#451a03",
+        wallStroke: "#fb923c",
+        portalGlow: "#f97316",
+        walls: [
+          [2,2],[3,2],[1,5],[4,4],[5,1],[5,6],[7,2],[7,5],[8,3],[9,1],[9,5],[10,3]
+        ]
+      },
+      5: {
+        name: "Khu 5: Phòng Hoá hữu cơ",
+        floorA: "#0b2929",
+        floorB: "#0f3636",
+        gridLine: "rgba(45, 212, 191, 0.13)",
+        wallTop: "#115e59",
+        wallSide: "#083333",
+        wallStroke: "#2dd4bf",
+        portalGlow: "#2dd4bf",
+        walls: [
+          [2,1],[2,4],[3,4],[4,2],[5,5],[5,6],[6,2],[7,2],[7,5],[9,1],[9,3],[9,4],[10,5],[1,6]
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 3. HỆ THỐNG ÂM THANH WEB AUDIO API (KHÔNG DÙNG FILE NGOÀI)
+    // =========================================================================
+    const AudioFX = {
+      ctx: null,
+      enabled: true,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      },
+      tone(freq, duration, type = "sine", vol = 0.12, delay = 0) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {}
+      },
+      step() {
+        this.tone(240, 0.05, "triangle", 0.06);
+      },
+      chest() {
+        this.tone(523.25, 0.09, "sine", 0.12, 0);
+        this.tone(659.25, 0.12, "sine", 0.12, 0.07);
+      },
+      correct() {
+        this.tone(523.25, 0.1, "triangle", 0.14, 0);
+        this.tone(659.25, 0.1, "triangle", 0.14, 0.09);
+        this.tone(783.99, 0.2, "triangle", 0.15, 0.18);
+      },
+      wrong() {
+        this.tone(260, 0.14, "sawtooth", 0.11, 0);
+        this.tone(185, 0.22, "sawtooth", 0.11, 0.13);
+      },
+      portalUnlock() {
+        [440, 554.37, 659.25, 880].forEach((f, i) => {
+          this.tone(f, 0.16, "sine", 0.13, i * 0.08);
+        });
+      },
+      stageClear() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          this.tone(f, 0.18, "triangle", 0.14, i * 0.09);
+        });
+      },
+      gameOver() {
+        [330, 293.66, 261.63, 196].forEach((f, i) => {
+          this.tone(f, 0.2, "sawtooth", 0.1, i * 0.12);
+        });
+      },
+      victory() {
+        [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => {
+          this.tone(f, 0.2, "triangle", 0.15, i * 0.1);
+        });
+      }
+    };
+
+    // =========================================================================
+    // 4. TRẠNG THÁI GAME & DOM ELEMENTS
+    // =========================================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const startScreen = document.getElementById("startScreen");
+    const summaryScreen = document.getElementById("summaryScreen");
+    const hud = document.getElementById("hud");
+    const canvasWrap = document.getElementById("canvasWrap");
+    const dpadContainer = document.getElementById("dpadContainer");
+    const stageToast = document.getElementById("stageToast");
+
+    const hudName = document.getElementById("hudName");
+    const hudStage = document.getElementById("hudStage");
+    const hudScore = document.getElementById("hudScore");
+    const hudHearts = document.getElementById("hudHearts");
+    const hudKeys = document.getElementById("hudKeys");
+    const hudTimer = document.getElementById("hudTimer");
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+
+    const quizBackdrop = document.getElementById("quizBackdrop");
+    const quizTopic = document.getElementById("quizTopic");
+    const quizLevel = document.getElementById("quizLevel");
+    const quizCounter = document.getElementById("quizCounter");
+    const quizQuestion = document.getElementById("quizQuestion");
+    const quizOptions = document.getElementById("quizOptions");
+    const quizFeedback = document.getElementById("quizFeedback");
+    const feedbackTitle = document.getElementById("feedbackTitle");
+    const feedbackBody = document.getElementById("feedbackBody");
+    const quizContinueBtn = document.getElementById("quizContinueBtn");
+
+    const retryBackdrop = document.getElementById("retryBackdrop");
+    const retryStageBtn = document.getElementById("retryStageBtn");
+
+    let gameMode = "full"; // "full" | "quick"
+    let playerName = "Nhà thám hiểm KHTN 9";
+    let currentStage = 1;
+    let score = 0;
+    let combo = 0;
+    let hearts = MAX_HEARTS;
+    let totalAnswered = 0;
+    let totalCorrect = 0;
+    let wrongAnswers = [];
+
+    // Snapshot đầu mỗi màn để khi "Thử lại màn này" không bị cộng dồn sai
+    let stageSnapshot = {
+      score: 0,
+      combo: 0,
+      totalAnswered: 0,
+      totalCorrect: 0,
+      wrongCount: 0
+    };
+
+    let elapsedSeconds = 0;
+    let timerInterval = null;
+    let isPlaying = false;
+    let isQuizOpen = false;
+    let quizAnswered = false;
+    let activeChest = null;
+
+    // Bản đồ hiện tại
+    let grid = []; // 0 = sàn, 1 = tường
+    let chests = []; // { x, y, q, status: 'closed' | 'correct' | 'wrong', index }
+    let portal = { x: COLS - 1, y: ROWS - 1, unlocked: false };
+
+    // Nhân vật (di chuyển mượt theo từng ô)
+    const player = {
+      gx: 0,
+      gy: 0,
+      px: 0,
+      py: 0,
+      fromX: 0,
+      fromY: 0,
+      toX: 0,
+      toY: 0,
+      moving: false,
+      moveProgress: 0,
+      moveDuration: 115, // ms mỗi ô
+      facing: "down"
+    };
+
+    const heldKeys = new Set();
+    let dpadDir = null;
+    let lastTimestamp = 0;
+    let toastTimeout = null;
+
+    // =========================================================================
+    // 5. HÀM TIỆN ÍCH (SHUFFLE, BFS KIỂM TRA LIÊN THÔNG, ĐỊNH DẠNG GIỜ)
+    // =========================================================================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function showToast(msg) {
+      stageToast.textContent = msg;
+      stageToast.classList.add("show");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        stageToast.classList.remove("show");
+      }, 2600);
+    }
+
+    // BFS từ (startX, startY) trả về danh sách tất cả ô đi tới được
+    function getReachableCells(mapGrid, startX, startY) {
+      const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+      const queue = [[startX, startY]];
+      visited[startY][startX] = true;
+      const reachable = [];
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+      while (queue.length > 0) {
+        const [cx, cy] = queue.shift();
+        reachable.push({ x: cx, y: cy });
+        for (const [dx, dy] of dirs) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !visited[ny][nx] && mapGrid[ny][nx] === 0) {
+            visited[ny][nx] = true;
+            queue.push([nx, ny]);
+          }
+        }
+      }
+      return { visited, reachable };
+    }
+
+    function clearAllInputs() {
+      heldKeys.clear();
+      dpadDir = null;
+      document.querySelectorAll(".dpad-btn.pressed").forEach(b => b.classList.remove("pressed"));
+    }
+
+    // =========================================================================
+    // 6. KHỞI TẠO MÀN CHƠI & CẬP NHẬT HUD
+    // =========================================================================
+    function updateHUD() {
+      hudName.textContent = playerName;
+      hudStage.textContent = `Màn ${currentStage}/5 • ${STAGE_THEMES[currentStage].name.replace(/^Khu \d:\s*/, "")}`;
+      hudScore.textContent = score;
+      hudHearts.textContent = "❤️".repeat(Math.max(0, hearts)) + "🖤".repeat(Math.max(0, MAX_HEARTS - hearts));
+      const doneCount = chests.filter(c => c.status !== "closed").length;
+      hudKeys.textContent = `${doneCount}/${chests.length}`;
+      hudTimer.textContent = formatTime(elapsedSeconds);
+    }
+
+    function loadStage(stageNum, isRetry = false) {
+      currentStage = stageNum;
+      hearts = MAX_HEARTS;
+
+      if (!isRetry) {
+        stageSnapshot = {
+          score,
+          combo,
+          totalAnswered,
+          totalCorrect,
+          wrongCount: wrongAnswers.length
+        };
+      } else {
+        score = stageSnapshot.score;
+        combo = stageSnapshot.combo;
+        totalAnswered = stageSnapshot.totalAnswered;
+        totalCorrect = stageSnapshot.totalCorrect;
+        wrongAnswers = wrongAnswers.slice(0, stageSnapshot.wrongCount);
+      }
+
+      // Tạo lưới 12×8 từ cấu hình màn
+      grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+      const theme = STAGE_THEMES[stageNum];
+      for (const [wx, wy] of theme.walls) {
+        if ((wx === 0 && wy === 0) || (wx === COLS - 1 && wy === ROWS - 1)) continue;
+        grid[wy][wx] = 1;
+      }
+
+      // Kiểm tra liên thông bằng BFS; nếu cổng không tới được thì dọn tường xung quanh cổng
+      let bfs = getReachableCells(grid, 0, 0);
+      if (!bfs.visited[ROWS - 1][COLS - 1]) {
+        grid[ROWS - 1][COLS - 2] = 0;
+        grid[ROWS - 2][COLS - 1] = 0;
+        bfs = getReachableCells(grid, 0, 0);
+      }
+
+      // Lọc danh sách câu hỏi cho màn hiện tại
+      let stageQuestions = QUESTIONS.filter(q => q.stage === stageNum);
+      if (gameMode === "quick") {
+        stageQuestions = shuffleArray(stageQuestions).slice(0, 5);
+      }
+
+      // Chọn vị trí đặt rương từ các ô liên thông (loại trừ ô xuất phát (0,0) và cổng (11,7))
+      const candidates = shuffleArray(
+        bfs.reachable.filter(cell => !(cell.x === 0 && cell.y === 0) && !(cell.x === COLS - 1 && cell.y === ROWS - 1))
+      );
+
+      chests = stageQuestions.map((q, idx) => {
+        const pos = candidates[idx];
+        return {
+          x: pos.x,
+          y: pos.y,
+          q,
+          status: "closed",
+          index: idx + 1
+        };
+      });
+
+      portal = { x: COLS - 1, y: ROWS - 1, unlocked: false };
+
+      // Đặt lại nhân vật tại (0, 0)
+      player.gx = 0;
+      player.gy = 0;
+      player.px = 0;
+      player.py = 0;
+      player.fromX = 0;
+      player.fromY = 0;
+      player.toX = 0;
+      player.toY = 0;
+      player.moving = false;
+      player.moveProgress = 0;
+      player.facing = "right";
+
+      isQuizOpen = false;
+      clearAllInputs();
+      dpadContainer.classList.remove("hidden-quiz");
+      updateHUD();
+      showToast(`${theme.name} — Thu thập ${chests.length} chìa khoá để mở cổng!`);
+    }
+
+    // =========================================================================
+    // 7. DI CHUYỂN TỪNG Ô & TƯƠNG TÁC RƯƠNG / CỔNG
+    // =========================================================================
+    function getDesiredDirection() {
+      if (dpadDir) return dpadDir;
+      if (heldKeys.has("ArrowUp") || heldKeys.has("KeyW")) return "up";
+      if (heldKeys.has("ArrowDown") || heldKeys.has("KeyS")) return "down";
+      if (heldKeys.has("ArrowLeft") || heldKeys.has("KeyA")) return "left";
+      if (heldKeys.has("ArrowRight") || heldKeys.has("KeyD")) return "right";
+      return null;
+    }
+
+    function tryStartMove(dir) {
+      if (player.moving || isQuizOpen || !isPlaying) return;
+      const delta = {
+        up: [0, -1],
+        down: [0, 1],
+        left: [-1, 0],
+        right: [1, 0]
+      }[dir];
+      if (!delta) return;
+
+      player.facing = dir;
+      const nx = player.gx + delta[0];
+      const ny = player.gy + delta[1];
+
+      // Kiểm tra biên và tường
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return;
+      if (grid[ny][nx] === 1) return;
+
+      player.moving = true;
+      player.moveProgress = 0;
+      player.fromX = player.gx;
+      player.fromY = player.gy;
+      player.toX = nx;
+      player.toY = ny;
+      AudioFX.step();
+    }
+
+    function onTileArrived() {
+      player.gx = player.toX;
+      player.gy = player.toY;
+      player.px = player.gx;
+      player.py = player.gy;
+      player.moving = false;
+
+      // 1. Kiểm tra chạm rương chưa mở
+      const chest = chests.find(c => c.x === player.gx && c.y === player.gy && c.status === "closed");
+      if (chest) {
+        openQuiz(chest);
+        return;
+      }
+
+      // 2. Kiểm tra chạm cổng qua màn
+      if (player.gx === portal.x && player.gy === portal.y) {
+        if (portal.unlocked) {
+          if (currentStage < 5) {
+            AudioFX.stageClear();
+            loadStage(currentStage + 1, false);
+          } else {
+            finishGame();
+          }
+        } else {
+          const remain = chests.filter(c => c.status === "closed").length;
+          showToast(`Cổng đang khoá! Còn ${remain} rương báu chưa mở.`);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. HỘP THOẠI CÂU HỎI ABCD
+    // =========================================================================
+    function openQuiz(chest) {
+      isQuizOpen = true;
+      quizAnswered = false;
+      activeChest = chest;
+
+      // Khoá di chuyển, xoá phím đang giữ, ẩn D-pad
+      clearAllInputs();
+      dpadContainer.classList.add("hidden-quiz");
+      AudioFX.chest();
+
+      const q = chest.q;
+      quizTopic.textContent = `📘 ${q.topic}`;
+      quizLevel.textContent = `🎯 ${q.level}`;
+      quizCounter.textContent = `Rương ${chest.index}/${chests.length}`;
+      quizQuestion.textContent = q.question;
+
+      quizOptions.innerHTML = "";
+      ["A", "B", "C", "D"].forEach(letter => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.dataset.letter = letter;
+        btn.innerHTML = `<span class="option-key">${letter}</span><span>${q.options[letter]}</span>`;
+        btn.addEventListener("click", () => handleAnswer(letter));
+        quizOptions.appendChild(btn);
+      });
+
+      quizFeedback.className = "feedback-box";
+      quizContinueBtn.style.display = "none";
+      quizBackdrop.classList.add("active");
+    }
+
+    function handleAnswer(chosen) {
+      if (quizAnswered || !activeChest) return;
+      quizAnswered = true;
+
+      const q = activeChest.q;
+      const isRight = chosen === q.correct;
+      totalAnswered++;
+
+      const buttons = quizOptions.querySelectorAll(".option-btn");
+      buttons.forEach(btn => {
+        btn.disabled = true;
+        const l = btn.dataset.letter;
+        if (l === q.correct) btn.classList.add("correct");
+        else if (l === chosen && !isRight) btn.classList.add("wrong");
+      });
+
+      if (isRight) {
+        activeChest.status = "correct";
+        totalCorrect++;
+        combo++;
+        const bonus = combo >= 3 ? 20 : 0;
+        score += 100 + bonus;
+        AudioFX.correct();
+
+        quizFeedback.className = "feedback-box show ok";
+        feedbackTitle.textContent = bonus > 0
+          ? `✅ Chính xác! +${100 + bonus} điểm (Chuỗi đúng x${combo})`
+          : "✅ Chính xác! +100 điểm";
+        feedbackBody.textContent = q.explain;
+      } else {
+        activeChest.status = "wrong";
+        combo = 0;
+        hearts--;
+        wrongAnswers.push({
+          question: q.question,
+          topic: q.topic,
+          chosen,
+          correct: q.correct,
+          correctText: q.options[q.correct],
+          explain: q.explain
+        });
+        AudioFX.wrong();
+
+        quizFeedback.className = "feedback-box show err";
+        feedbackTitle.textContent = `❌ Chưa đúng! Đáp án đúng là ${q.correct}: ${q.options[q.correct]}`;
+        feedbackBody.textContent = q.explain;
+      }
+
+      updateHUD();
+      quizContinueBtn.style.display = "block";
+    }
+
+    function closeQuiz() {
+      if (!quizAnswered) return;
+      quizBackdrop.classList.remove("active");
+      activeChest = null;
+
+      // Kiểm tra hết tim
+      if (hearts <= 0) {
+        AudioFX.gameOver();
+        retryBackdrop.classList.add("active");
+        return;
+      }
+
+      // Kiểm tra đã mở hết rương trong màn chưa
+      const allDone = chests.every(c => c.status !== "closed");
+      if (allDone && !portal.unlocked) {
+        portal.unlocked = true;
+        AudioFX.portalUnlock();
+        showToast("✨ Đủ chìa khoá! Hãy tiến vào cổng phát sáng ở góc dưới bên phải!");
+      }
+
+      isQuizOpen = false;
+      clearAllInputs();
+      dpadContainer.classList.remove("hidden-quiz");
+    }
+
+    // =========================================================================
+    // 9. TỔNG KẾT CUỐI GAME
+    // =========================================================================
+    function finishGame() {
+      isPlaying = false;
+      isQuizOpen = false;
+      clearInterval(timerInterval);
+      clearAllInputs();
+      AudioFX.victory();
+
+      hud.classList.remove("active");
+      canvasWrap.classList.remove("active");
+      dpadContainer.classList.remove("active");
+      summaryScreen.classList.add("active");
+
+      const accuracy = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
+      document.getElementById("summaryTitle").textContent = `Chúc mừng ${playerName}!`;
+      document.getElementById("summarySubtitle").textContent =
+        `Bạn đã chinh phục thành công toàn bộ 5 khu vực Khoa học tự nhiên 9.`;
+
+      document.getElementById("sumScore").textContent = score;
+      document.getElementById("sumCorrect").textContent = `${totalCorrect}/${totalAnswered}`;
+      document.getElementById("sumAccuracy").textContent = `${accuracy}%`;
+      document.getElementById("sumTime").textContent = formatTime(elapsedSeconds);
+
+      const wrongListEl = document.getElementById("wrongList");
+      wrongListEl.innerHTML = "";
+
+      if (wrongAnswers.length === 0) {
+        document.getElementById("wrongSectionLabel").textContent = "Thành tích hoàn hảo:";
+        wrongListEl.innerHTML = `<div class="perfect-box">🌟 Xuất sắc! Bạn không trả lời sai câu nào trong suốt hành trình!</div>`;
+      } else {
+        document.getElementById("wrongSectionLabel").textContent =
+          `Danh sách ${wrongAnswers.length} câu đã trả lời sai để ôn lại:`;
+        wrongAnswers.forEach((item, idx) => {
+          const div = document.createElement("div");
+          div.className = "wrong-item";
+          div.innerHTML = `
+            <div class="q-text">${idx + 1}. [${item.topic}] ${item.question}</div>
+            <div class="ans-text">✔ Đáp án đúng: ${item.correct}. ${item.correctText}</div>
+            <div class="exp-text">💡 ${item.explain}</div>
+          `;
+          wrongListEl.appendChild(div);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 10. VẼ ĐỒ HOẠ 2D TRÊN HTML5 CANVAS (KHÔNG DÙNG ẢNH NGOÀI)
+    // =========================================================================
+    function drawRoundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function render(time) {
+      const theme = STAGE_THEMES[currentStage] || STAGE_THEMES[1];
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. Vẽ nền sàn gạch 12×8
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const x = c * TILE;
+          const y = r * TILE;
+          ctx.fillStyle = (r + c) % 2 === 0 ? theme.floorA : theme.floorB;
+          ctx.fillRect(x, y, TILE, TILE);
+          ctx.strokeStyle = theme.gridLine;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+        }
+      }
+
+      // 2. Vẽ tường / đá cản đường có khối nổi 2.5D
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[r][c] === 1) {
+            const x = c * TILE;
+            const y = r * TILE;
+            // Đổ bóng
+            ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+            drawRoundRect(x + 8, y + 12, TILE - 12, TILE - 12, 12);
+            ctx.fill();
+
+            // Thân khối
+            ctx.fillStyle = theme.wallSide;
+            drawRoundRect(x + 5, y + 6, TILE - 10, TILE - 10, 12);
+            ctx.fill();
+
+            // Mặt trên nổi
+            ctx.fillStyle = theme.wallTop;
+            drawRoundRect(x + 5, y + 4, TILE - 10, TILE - 18, 11);
+            ctx.fill();
+
+            // Viền sáng
+            ctx.strokeStyle = theme.wallStroke;
+            ctx.globalAlpha = 0.45;
+            ctx.lineWidth = 2;
+            drawRoundRect(x + 7, y + 6, TILE - 14, TILE - 22, 9);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+
+      // 3. Vẽ cổng qua màn ở (11, 7)
+      {
+        const px = portal.x * TILE + TILE / 2;
+        const py = portal.y * TILE + TILE / 2;
+        ctx.save();
+        ctx.translate(px, py);
+
+        if (portal.unlocked) {
+          const pulse = 1 + Math.sin(time * 0.006) * 0.1;
+          const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, 34 * pulse);
+          grad.addColorStop(0, "#ffffff");
+          grad.addColorStop(0.45, theme.portalGlow);
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(0, 0, 34 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Vòng xoáy năng lượng
+          ctx.rotate(time * 0.003);
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([10, 8]);
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          // Cổng khoá màu xám
+          ctx.fillStyle = "#334155";
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#64748b";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          // Biểu tượng ổ khoá
+          ctx.fillStyle = "#94a3b8";
+          ctx.fillRect(-8, -2, 16, 13);
+          ctx.beginPath();
+          ctx.arc(0, -3, 6, Math.PI, 0);
+          ctx.strokeStyle = "#cbd5e1";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 4. Vẽ các rương báu
+      chests.forEach((ch, idx) => {
+        const cx = ch.x * TILE + TILE / 2;
+        const cy = ch.y * TILE + TILE / 2;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        if (ch.status === "closed") {
+          // Hiệu ứng lấp lánh nhẹ
+          const bob = Math.sin(time * 0.005 + idx) * 2.5;
+          ctx.translate(0, bob);
+
+          // Bóng
+          ctx.fillStyle = "rgba(0,0,0,0.35)";
+          ctx.beginPath();
+          ctx.ellipse(0, 20, 22, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Thân rương vàng
+          ctx.fillStyle = "#b45309";
+          drawRoundRect(-22, -14, 44, 32, 7);
+          ctx.fill();
+
+          // Nắp rương
+          ctx.fillStyle = "#f59e0b";
+          drawRoundRect(-23, -17, 46, 15, 7);
+          ctx.fill();
+
+          // Dải kim loại & khoá vàng sáng
+          ctx.fillStyle = "#fde047";
+          ctx.fillRect(-22, -4, 44, 4);
+          ctx.fillRect(-5, -8, 10, 11);
+          ctx.fillStyle = "#78350f";
+          ctx.fillRect(-2, -4, 4, 4);
+        } else {
+          // Rương đã mở (xanh nếu đúng, xám nếu sai — đi xuyên qua được)
+          const mainColor = ch.status === "correct" ? "#16a34a" : "#64748b";
+          const lightColor = ch.status === "correct" ? "#4ade80" : "#94a3b8";
+
+          ctx.globalAlpha = 0.72;
+          ctx.fillStyle = mainColor;
+          drawRoundRect(-18, -6, 36, 22, 6);
+          ctx.fill();
+          ctx.fillStyle = lightColor;
+          drawRoundRect(-18, -14, 36, 9, 4);
+          ctx.fill();
+
+          // Dấu tích hoặc dấu chéo nhỏ
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          if (ch.status === "correct") {
+            ctx.moveTo(-6, 4);
+            ctx.lineTo(-1, 9);
+            ctx.lineTo(7, -1);
+          } else {
+            ctx.moveTo(-5, 0);
+            ctx.lineTo(5, 10);
+            ctx.moveTo(5, 0);
+            ctx.lineTo(-5, 10);
+          }
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+      });
+
+      // 5. Vẽ nhân vật nhà thám hiểm 2D
+      {
+        const px = player.px * TILE + TILE / 2;
+        const py = player.py * TILE + TILE / 2;
+        const bob = player.moving ? Math.abs(Math.sin(player.moveProgress * Math.PI)) * -6 : Math.sin(time * 0.006) * 2;
+
+        ctx.save();
+        ctx.translate(px, py);
+
+        // Bóng chân
+        ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+        ctx.beginPath();
+        ctx.ellipse(0, 24, 18, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.translate(0, bob);
+
+        // Áo choàng / thân nhà thám hiểm
+        ctx.fillStyle = "#0ea5e9";
+        drawRoundRect(-15, -2, 30, 24, 10);
+        ctx.fill();
+        ctx.strokeStyle = "#e0f2fe";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Đầu
+        ctx.fillStyle = "#fde68a";
+        ctx.beginPath();
+        ctx.arc(0, -12, 15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Mũ thám hiểm
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(0, -16, 15, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = "#0284c7";
+        drawRoundRect(-18, -18, 36, 5, 3);
+        ctx.fill();
+
+        // Mắt theo hướng nhìn
+        let eyeOffsetX = 0;
+        let eyeOffsetY = 0;
+        if (player.facing === "left") eyeOffsetX = -4;
+        if (player.facing === "right") eyeOffsetX = 4;
+        if (player.facing === "up") eyeOffsetY = -3;
+        if (player.facing === "down") eyeOffsetY = 2;
+
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(-5 + eyeOffsetX, -11 + eyeOffsetY, 2.4, 0, Math.PI * 2);
+        ctx.arc(5 + eyeOffsetX, -11 + eyeOffsetY, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 11. VÒNG LẶP GAME (GAME LOOP)
+    // =========================================================================
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(50, timestamp - lastTimestamp);
+      lastTimestamp = timestamp;
+
+      if (isPlaying && !isQuizOpen) {
+        if (player.moving) {
+          player.moveProgress += dt / player.moveDuration;
+          if (player.moveProgress >= 1) {
+            onTileArrived();
+          } else {
+            player.px = player.fromX + (player.toX - player.fromX) * player.moveProgress;
+            player.py = player.fromY + (player.toY - player.fromY) * player.moveProgress;
+          }
+        }
+        if (!player.moving) {
+          const dir = getDesiredDirection();
+          if (dir) tryStartMove(dir);
+        }
+      }
+
+      if (isPlaying) {
+        render(timestamp);
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // =========================================================================
+    // 12. SỰ KIỆN GIAO DIỆN, BÀN PHÍM & D-PAD CẢM ỨNG
+    // =========================================================================
+    document.querySelectorAll(".mode-option").forEach(opt => {
+      opt.addEventListener("click", () => {
+        document.querySelectorAll(".mode-option").forEach(o => o.classList.remove("selected"));
+        opt.classList.add("selected");
+        gameMode = opt.dataset.mode;
+      });
+    });
+
+    function startNewGame() {
+      const inputVal = document.getElementById("playerNameInput").value.trim();
+      playerName = inputVal || "Nhà thám hiểm KHTN 9";
+
+      score = 0;
+      combo = 0;
+      hearts = MAX_HEARTS;
+      totalAnswered = 0;
+      totalCorrect = 0;
+      wrongAnswers = [];
+      elapsedSeconds = 0;
+
+      startScreen.classList.remove("active");
+      summaryScreen.classList.remove("active");
+      hud.classList.add("active");
+      canvasWrap.classList.add("active");
+      dpadContainer.classList.add("active");
+
+      isPlaying = true;
+      AudioFX.init();
+      loadStage(1, false);
+
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (isPlaying) {
+          elapsedSeconds++;
+          hudTimer.textContent = formatTime(elapsedSeconds);
+        }
+      }, 1000);
+    }
+
+    document.getElementById("startBtn").addEventListener("click", startNewGame);
+    document.getElementById("replayBtn").addEventListener("click", () => {
+      summaryScreen.classList.remove("active");
+      startScreen.classList.add("active");
+    });
+
+    quizContinueBtn.addEventListener("click", closeQuiz);
+
+    retryStageBtn.addEventListener("click", () => {
+      retryBackdrop.classList.remove("active");
+      loadStage(currentStage, true);
+    });
+
+    soundToggleBtn.addEventListener("click", () => {
+      AudioFX.enabled = !AudioFX.enabled;
+      soundToggleBtn.textContent = AudioFX.enabled ? "🔊 Âm thanh" : "🔇 Đã tắt";
+    });
+
+    // Bàn phím
+    window.addEventListener("keydown", e => {
+      if (isQuizOpen) {
+        const key = e.key.toUpperCase();
+        if (!quizAnswered && ["A", "B", "C", "D"].includes(key)) {
+          e.preventDefault();
+          handleAnswer(key);
+        } else if (quizAnswered && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          closeQuiz();
+        }
+        return;
+      }
+
+      if (!isPlaying) return;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) {
+        e.preventDefault();
+        heldKeys.add(e.code);
+      }
+    });
+
+    window.addEventListener("keyup", e => {
+      heldKeys.delete(e.code);
+    });
+
+    window.addEventListener("blur", clearAllInputs);
+
+    // Cụm nút D-pad ảo cho điện thoại & máy tính bảng
+    document.querySelectorAll(".dpad-btn").forEach(btn => {
+      const dir = btn.dataset.dir;
+      const startMove = e => {
+        e.preventDefault();
+        if (isQuizOpen || !isPlaying) return;
+        dpadDir = dir;
+        btn.classList.add("pressed");
+        tryStartMove(dir);
+      };
+      const stopMove = e => {
+        e.preventDefault();
+        if (dpadDir === dir) dpadDir = null;
+        btn.classList.remove("pressed");
+      };
+
+      btn.addEventListener("pointerdown", startMove);
+      btn.addEventListener("pointerup", stopMove);
+      btn.addEventListener("pointerleave", stopMove);
+      btn.addEventListener("pointercancel", stopMove);
+    });
+
+    // Khởi chạy vòng lặp đồ hoạ khi tải xong trang
+    window.onload = function () {
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
